@@ -18,3 +18,10 @@
 - [済] 遊び方の画面のクレジットに CC BY の名前（Work With Sounds / Torsten Nilsson）
 - [済] verify 54/55（落ちた1件は基準の誤り。直して該当部分を再確認）
 - [済] ローカルにコミット（公開・push・横丁はメイン）
+
+## 2026-12-04 夜: 自分でビートを作る（本人の企画書 MVP・最初の段）
+- [済] 読んだ: bakage SKILL・game-rules・design.md・anti-ai-tells・ideas/rapper-senshuken.md・game.js・sfx.js・verify.mjs。UI の実物はサンプラーのパッド（MPC）と拍の LED
+- [済] 音素材: 手持ちの CATALOG に単発のドラムが無かったので、lofi の CC0 ビートからキック・スネア・ベース、Jazz ride pattern（PD）からハイハット代わり、Slow starting applause（PD）からクラップ、100-cc0-sfx-2 の wood_hit_01 からパーカッションを切り出した（tools/mkpads.mjs・snd/pad/*.wav）。ダウンロード無し・合成無し。頭の無音も削った
+- [済] beat.js（拍・補正・ミックス・評価）、game.js（パッド・録音・ループ・自作ビートの本番）、index.html（vMaker）、data.js（文言 日英）
+- [済] 声の拍合わせ: 自作ビートは4小節を1本の AudioBuffer に混ぜて頭=0 で loop。おまかせと同じ barAt / toAudio のまま。書き出しで、キックが小節の頭に±6ms 以内・4小節目の継ぎ目の先も崩れない・声は格子に乗る
+- [済] verify.mjs に追加: 本物の指でパッド6つ / 同時発音の上限 / 格子補正 / 救済 / 録音の通し（実時間）/ ずれ直しの切替 / 自作ビートで最後の曲まで / もう一回・作り直し・さっきのビート / 書き出しのキック位置

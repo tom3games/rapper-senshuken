@@ -11,12 +11,12 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="ラッパー選手権">
 <meta property="og:description" content="流れてくる言葉を拾って韻を踏め。できた歌詞はビートに乗って声つきで流れる。">
-<meta property="og:image" content="https://tom3games.com/play/rapper-senshuken/og.png?v=1">
+<meta property="og:image" content="https://tom3games.com/play/rapper-senshuken/og.png?v=2">
 <meta property="og:url" content="https://tom3games.com/play/rapper-senshuken/">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="ラッパー選手権">
 <meta name="twitter:description" content="流れてくる言葉を拾って韻を踏め。できた歌詞はビートに乗って声つきで流れる。">
-<meta name="twitter:image" content="https://tom3games.com/play/rapper-senshuken/og.png?v=1">
+<meta name="twitter:image" content="https://tom3games.com/play/rapper-senshuken/og.png?v=2">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23141114'/%3E%3Crect x='22' y='6' width='20' height='30' rx='10' fill='%23f2b33d'/%3E%3Cpath d='M16 30c0 10 7 16 16 16s16-6 16-16' fill='none' stroke='%23f2b33d' stroke-width='4'/%3E%3Cpath d='M32 46v12' stroke='%23f2b33d' stroke-width='4'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -83,6 +83,38 @@ button{font-family:inherit;color:inherit;font-size:inherit;border:0;background:n
 #tRow{display:flex;gap:18px;align-items:center}
 #tRow button{font-weight:700;font-size:14px;color:var(--paper);padding:8px 4px;border-bottom:1px dashed rgba(243,239,228,.4)}
 #tRow b{color:var(--amber);font-family:var(--hand);font-weight:400;margin-left:4px}
+
+
+/* ビートを作る: サンプラーのパッド6つ・拍の LED16個 */
+#vMaker{padding:max(52px,calc(env(safe-area-inset-top) + 44px)) 16px calc(12px + env(safe-area-inset-bottom) + var(--inapp-bot,0px));align-items:stretch;gap:0}
+#mkT{font-family:var(--sign);font-weight:400;font-size:28px;color:var(--amber);transform:rotate(-2deg);transform-origin:left;flex:none}
+#mkHint{font-family:var(--hand);font-size:15px;color:var(--amber-hi);margin:6px 0 0 2px;flex:none;min-height:20px}
+#mkClock{display:flex;align-items:flex-end;gap:12px;margin-top:12px;flex:none}
+#mkDots{display:flex;gap:10px;flex:1;min-width:0;padding-bottom:5px}
+#mkDots .g{display:flex;gap:3px;flex:1}
+#mkDots i{flex:1;height:9px;background:#3a2f34}
+#mkDots i.on{background:var(--amber-hi)}
+#mkDots i.past{background:var(--amber-dk)}
+#mkTime{font-family:var(--sign);font-size:30px;line-height:1;color:var(--paper);min-width:74px;text-align:right}
+#mkTime small{font-family:var(--sans);font-size:12px;font-weight:900;color:var(--dim);margin-left:2px}
+#mkAct{margin-top:12px;flex:none;height:58px;display:flex;align-items:stretch}
+#mkRec{flex:1;background:var(--amber);color:#1b1206;font-family:var(--sign);font-size:24px;box-shadow:0 6px 0 var(--amber-dk);border-radius:6px;display:flex;align-items:center;justify-content:center}
+#mkRec:active{transform:translateY(4px);box-shadow:0 2px 0 var(--amber-dk)}
+#mkStat{flex:1;display:flex;align-items:center;justify-content:center;gap:10px;font-family:var(--sign);font-size:26px;color:var(--paper);background:#2a2228;border-radius:6px}
+#mkStat svg{width:16px;height:16px;fill:#e0533d}
+#mkSub{display:flex;gap:10px;margin-top:10px;flex:none;align-items:center}
+#mkSub button{height:40px;padding:0 14px;font-weight:900;font-size:14px;color:var(--paper);background:#2a2228;border-bottom:2px solid #4a3f46;border-radius:4px}
+#mkSub #mkFix{margin-left:auto}
+#mkSub #mkFix b{color:var(--amber-hi);margin-left:6px}
+#mkInfo{font-size:12px;font-weight:700;color:var(--dim);margin-top:8px;flex:none;min-height:16px;line-height:1.3}
+#mkInfo.warn{color:#ff9b82}
+#mkPads{flex:1;min-height:0;max-height:440px;margin-top:10px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,1fr);gap:8px}
+.mkpad{position:relative;background:#2a2228;border-radius:6px;box-shadow:inset 0 0 0 1.5px #3f353b,inset 0 -5px 0 rgba(0,0,0,.28);touch-action:none;color:var(--paper);display:flex;align-items:flex-end;justify-content:flex-start;padding:0 8px 9px;-webkit-user-select:none;user-select:none;transition:background .08s}
+.mkpad span{font-weight:900;font-size:12px;white-space:nowrap;pointer-events:none}
+.mkpad.hit{background:var(--amber);color:#1b1206;transition:none}
+.mkpad.off{opacity:.45}
+#mkFoot{display:flex;justify-content:center;gap:22px;margin-top:10px;flex:none}
+#mkFoot button{font-weight:700;font-size:14px;color:var(--paper);padding:8px 4px;border-bottom:1px dashed rgba(243,239,228,.4)}
 
 /* 対戦の画面 */
 #vBattle{padding-top:max(8px,env(safe-area-inset-top))}
@@ -177,12 +209,15 @@ button{font-family:inherit;color:inherit;font-size:inherit;border:0;background:n
 #rLyr div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #rLyr em{font-style:normal;color:var(--margin)}
 #rNew{font-size:12px;font-weight:900;color:var(--margin);margin-top:6px}
+#rBeat{font-size:12px;font-weight:900;color:var(--ink2);margin-top:6px;border-top:1px dashed #b3adb9;padding-top:6px}
 .rBtns{display:flex;gap:10px;margin-top:14px;width:min(100%,390px);flex:none}
 #bAgain{flex:1;height:56px;background:var(--amber);color:#1b1206;font-family:var(--sign);font-size:22px;box-shadow:0 5px 0 var(--amber-dk);border-radius:6px}
 #bAgain:active{transform:translateY(3px);box-shadow:0 2px 0 var(--amber-dk)}
 #bPost{width:56px;height:56px;background:#000;border:1.5px solid #555;border-radius:6px;display:flex;align-items:center;justify-content:center}
 #bPost svg{width:22px;height:22px;fill:#fff}
-#bDex2{margin-top:10px;font-weight:700;font-size:14px;color:var(--paper);border-bottom:1px dashed rgba(243,239,228,.5);padding:4px 2px;flex:none}
+#rLinks{display:flex;gap:18px;margin-top:10px;flex:none;align-items:center}
+#rLinks button{margin-top:0}
+#bBeat2,#bDex2{margin-top:10px;font-weight:700;font-size:14px;color:var(--paper);border-bottom:1px dashed rgba(243,239,228,.5);padding:4px 2px;flex:none}
 #bDex2 b{color:var(--amber);font-family:var(--hand);font-weight:400;margin-left:4px}
 
 /* 図鑑 */
@@ -242,6 +277,17 @@ button{font-family:inherit;color:inherit;font-size:inherit;border:0;background:n
   </div>
 </main>
 
+<main id="vMaker" class="view" hidden>
+  <h2 id="mkT"></h2>
+  <p id="mkHint"></p>
+  <div id="mkClock"><div id="mkDots"></div><div id="mkTime"></div></div>
+  <div id="mkAct"><button id="mkRec" type="button"></button><div id="mkStat" hidden></div></div>
+  <div id="mkSub" hidden><button id="mkRedo" type="button"></button><button id="mkFix" type="button"></button></div>
+  <div id="mkInfo"></div>
+  <div id="mkPads"></div>
+  <div id="mkFoot"><button id="mkSkip" type="button"></button><button id="mkLast" type="button" hidden></button></div>
+</main>
+
 <main id="vBattle" class="view" hidden>
   <div id="top">
     <div id="rival"><span class="dot" id="rvDot"></span><b id="rvName"></b><span id="rvIntro"></span></div>
@@ -271,9 +317,10 @@ button{font-family:inherit;color:inherit;font-size:inherit;border:0;background:n
     <div id="rScore"></div>
     <div id="rLyr"></div>
     <div id="rNew"></div>
+    <div id="rBeat"></div>
   </div>
   <div class="rBtns"><button id="bAgain" type="button"></button><button id="bPost" type="button" aria-label="X"><svg viewBox="0 0 24 24"><path d="M17.8 2.5h3.3l-7.2 8.2 8.5 10.8h-6.6l-5.2-6.6-5.9 6.6H1.4l7.7-8.8L1 2.5h6.8l4.7 6.1zm-1.2 17.1h1.8L6.9 4.3H5z"/></svg></button></div>
-  <button id="bDex2" type="button"><span id="bDex2T"></span><b id="bDex2N"></b></button>
+  <div id="rLinks"><button id="bBeat2" type="button"></button><button id="bDex2" type="button"><span id="bDex2T"></span><b id="bDex2N"></b></button></div>
 </main>
 
 <section id="vDex" class="view" hidden>
@@ -309,11 +356,12 @@ button{font-family:inherit;color:inherit;font-size:inherit;border:0;background:n
   },6000);
 })();
 </script>
-<script src="sfx.js?v=1"></script>
-<script src="rhyme.js?v=1"></script>
-<script src="data.js?v=1"></script>
-<script src="voice/v.js?v=1"></script>
-<script src="game.js?v=1"></script>
-<script src="support.js?v=1" data-ja="マイクのスポンジ" data-en="a mic windscreen"></script>
+<script src="sfx.js?v=2"></script>
+<script src="rhyme.js?v=2"></script>
+<script src="data.js?v=2"></script>
+<script src="beat.js?v=2"></script>
+<script src="voice/v.js?v=2"></script>
+<script src="game.js?v=2"></script>
+<script src="support.js?v=2" data-ja="マイクのスポンジ" data-en="a mic windscreen"></script>
 </body>
 </html>

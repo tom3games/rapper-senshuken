@@ -1,18 +1,18 @@
 // ラッパー選手権 本体
 ;(() => {
   window.__jsUp = true
-  const D = window.RAP, R = window.Rhyme, VO = window.VOICE || {}
+  const D = window.RAP, R = window.Rhyme, VO = window.VOICE || {}, BK = window.BeatKit
   const $ = (id) => document.getElementById(id)
   const KEY = 'rapper-senshuken-v1'
   const SITE = 'https://tom3games.com/play/rapper-senshuken/'
-  let save = { dex: {}, plays: 0, best: 0, lang: null, muted: false, rivalIdx: -1 }
+  let save = { dex: {}, plays: 0, best: 0, lang: null, muted: false, rivalIdx: -1, beat: null }
   try { save = Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')) } catch (e) {}
   const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)) } catch (e) {} }
   const q = new URLSearchParams(location.search)
   let lang = q.get('lang') || save.lang || (/^ja/i.test(navigator.language || 'ja') ? 'ja' : 'en')
   const T = () => D.T[lang]
 
-  const BAR = 60 / D.BPM * 4, STEP = BAR / 16
+  const BAR = 60 / D.BPM * 4, STEP = BAR / 16   // BeatKit と同じ 75BPM
   const RH = [0, 20, 60, 150, 300, 450]
   const SLOT_SEC = BAR * 2
   const SLOTS = ['A', 'B', 'C']
@@ -56,12 +56,12 @@
   }
 
   // ---- 状態 ----
-  const S = { view: 'title', rival: null, line: null, target: null, bars: [], bar: 0, slot: 0, words: [], slotT0: 0, picks: 0, results: [], beat: null, song: null, auto: null, events: [], lastResult: null, first: !save.plays }
+  const S = { beatSrc: 'omakase', ownEv: null, beatInfo: null, view: 'title', rival: null, line: null, target: null, bars: [], bar: 0, slot: 0, words: [], slotT0: 0, picks: 0, results: [], beat: null, song: null, auto: null, events: [], lastResult: null, first: !save.plays }
   const ev = (k, x) => { S.events.push([+clock().toFixed(2), k, x]); if (S.events.length > 400) S.events.shift() }
 
   // ---- 画面の切り替え ----
-  const views = ['vTitle', 'vBattle', 'vStage', 'vResult', 'vDex', 'vHow']
-  function show(id) { for (const v of views) $(v).hidden = v !== id; S.view = id; $('corner').style.display = (id === 'vTitle' || id === 'vResult' || id === 'vDex' || id === 'vHow') ? '' : 'none' }
+  const views = ['vTitle', 'vMaker', 'vBattle', 'vStage', 'vResult', 'vDex', 'vHow']
+  function show(id) { for (const v of views) $(v).hidden = v !== id; S.view = id; $('corner').style.display = (id === 'vTitle' || id === 'vMaker' || id === 'vResult' || id === 'vDex' || id === 'vHow') ? '' : 'none' }
   const overlay = (id, on) => { $(id).hidden = !on }
 
   // ---- 文言 ----
@@ -74,11 +74,11 @@
     $('bLang').textContent = lang === 'ja' ? 'EN' : '日本語'
     $('tTitle').innerHTML = lang === 'ja' ? '<span>ラッパー</span>選手権' : '<span>RAPPER</span>SHOWDOWN'
     $('tSub').textContent = t.sub; $('bStartT').textContent = t.start; $('bHow').textContent = t.how; $('bDexT').textContent = t.dex
-    $('bAgain').textContent = t.again; $('bDex2T').textContent = t.dex; $('dexT').textContent = t.dex; $('bDexClose').textContent = t.back
+    $('bAgain').textContent = t.again; $('bBeat2').textContent = t.mk.again; $('bDex2T').textContent = t.dex; $('dexT').textContent = t.dex; $('bDexClose').textContent = t.back
     $('howT').textContent = t.how; $('howList').innerHTML = t.howBody.map(s => '<li>' + s + '</li>').join(''); $('howNote').textContent = t.howNote; $('howCredit').textContent = t.credit; $('bHowClose').textContent = t.close
     $('odaiLbl').textContent = t.odai; $('loadT').textContent = t.loading; $('bSkip').textContent = t.skip
     $('bDexN').textContent = dexCount()[0] + '/' + dexCount()[1]; $('bDex2N').textContent = $('bDexN').textContent
-    drawBracket()
+    drawBracket(); drawMk()
     if (S.view === 'vResult' && S.lastResult) renderResult(S.lastResult)
   }
 
@@ -122,10 +122,21 @@
   $('bMute').onclick = () => { Snd.init(); Snd.setMute(!Snd.muted); save.muted = Snd.muted; store(); drawMute() }
 
   // ---- ビート（ずっと4小節をループ。言葉を選ぶ間はこもらせる） ----
+  // ループにするビートの音。おまかせ = lofi の4小節（1小節目のキックを測って頭を決める）／自作 = 叩いた並びを4小節ぶん1本に混ぜた物（頭は0）
+  async function beatSpec(ctx) {
+    if (S.beatSrc === 'own' && S.ownEv) {
+      const bufs = await Promise.all(BK.PADS.map(p => getBuf(p.url, ctx)))
+      const arr = BK.mix(S.ownEv, bufs.map(b => b ? b.getChannelData(0) : null), ctx.sampleRate)
+      const buf = ctx.createBuffer(1, arr.length, ctx.sampleRate); buf.getChannelData(0).set(arr)
+      return { buf, K: 0, len: arr.length / ctx.sampleRate }
+    }
+    const buf = await getBuf('snd/beat.mp3', ctx)
+    return { buf, K: kickAt(buf), len: BAR * 4 }
+  }
   async function startBeat() {
     const c = Snd.ctx; if (!c) return null
-    const buf = await getBuf('snd/beat.mp3'); const K = kickAt(buf)
-    const src = c.createBufferSource(); src.buffer = buf; src.loop = true; src.loopStart = K; src.loopEnd = K + BAR * 4
+    const { buf, K, len } = await beatSpec(c)
+    const src = c.createBufferSource(); src.buffer = buf; src.loop = true; src.loopStart = K; src.loopEnd = K + len
     const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 20000; lp.Q.value = 0.7
     const g = c.createGain(); g.gain.value = 0.0001
     src.connect(lp); lp.connect(g); g.connect(Snd.master)
@@ -149,6 +160,193 @@
     const t = Snd.ctx.currentTime
     b.lp.frequency.cancelScheduledValues(t); b.lp.frequency.setValueAtTime(b.lp.frequency.value, t); b.lp.frequency.exponentialRampToValueAtTime(on ? 650 : 20000, t + sec)
     b.g.gain.cancelScheduledValues(t); b.g.gain.setValueAtTime(b.g.gain.value, t); b.g.gain.linearRampToValueAtTime(on ? BEAT_VOL * 0.7 : BEAT_VOL, t + sec)
+  }
+
+  // ---- ビートを作る（パッド6つ。タップした瞬間に鳴らし、4小節ぶんの叩いた時刻を記録する） ----
+  // 音は事前にデコードした単発の AudioBuffer を直接鳴らす（遅延を最小に）。同時発音は 全体12・同じパッド3 まで（超えたら古い方を12msで消す）
+  // 録音の時間は performance.now の秒で数える（検査では AudioContext を止めてあり currentTime が進まないため。案内音だけ音の時計で予約する）
+  const MK = { stage: 'idle', raw: [], q: [], useQ: true, p0: 0, rec0: 0, loop: null, loopP0: 0, voices: [], ticks: [], sounded: 0, bus: null, tickBus: null, taps: 0 }
+  S.mk = MK
+  const mkEv = () => MK.useQ ? BK.eventsQ(MK.q) : BK.eventsRaw(MK.raw)
+  function initMaker() {
+    $('mkDots').innerHTML = [0, 1, 2, 3].map(() => '<div class="g"><i></i><i></i><i></i><i></i></div>').join('')
+    $('mkPads').innerHTML = BK.PADS.map((p, i) => `<button type="button" class="mkpad" data-i="${i}"><span></span></button>`).join('')
+    for (const el of $('mkPads').children) {
+      el.addEventListener('pointerdown', (e) => {
+        e.preventDefault()
+        const i = +el.dataset.i
+        Snd.init()
+        padHit(i)
+        el.classList.add('hit'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('hit'), 90)
+        if (MK.stage === 'rec' || MK.stage === 'count') recordTap(i, e)
+      })
+      el.addEventListener('contextmenu', (e) => e.preventDefault())
+    }
+    // iOS は touchend の中でしか AudioContext が起きない事がある
+    document.addEventListener('touchend', () => { if (S.view === 'vMaker' && Snd.ctx && Snd.ctx.state === 'suspended' && !Snd.away) { try { Snd.ctx.resume() } catch (e) {} } }, true)
+  }
+  function padBus() {
+    const c = Snd.ctx
+    if (!MK.bus || MK.bus.ctx !== c) {
+      const g = c.createGain(); g.gain.value = 0.9
+      const comp = c.createDynamicsCompressor(); comp.threshold.value = -12; comp.knee.value = 10; comp.ratio.value = 5; comp.attack.value = 0.003; comp.release.value = 0.12
+      g.connect(comp); comp.connect(Snd.master)
+      MK.bus = { ctx: c, node: g }
+    }
+    return MK.bus.node
+  }
+  function killVoice(v) {
+    const c = Snd.ctx, t = c.currentTime
+    try { v.g.gain.cancelScheduledValues(t); v.g.gain.setValueAtTime(v.g.gain.value, t); v.g.gain.linearRampToValueAtTime(0, t + 0.012); v.s.stop(t + 0.016) } catch (e) {}
+    const k = MK.voices.indexOf(v); if (k >= 0) MK.voices.splice(k, 1)
+  }
+  function padHit(i) {
+    const c = Snd.ctx; if (!c || Snd.away) return false
+    if (c.state !== 'running') { try { c.resume() } catch (e) {} }
+    const p = BK.PADS[i], buf = BUF[p.url + '|' + c.sampleRate]; if (!buf) return false
+    const same = MK.voices.filter(v => v.pad === i); if (same.length >= 3) killVoice(same[0])
+    if (MK.voices.length >= 12) killVoice(MK.voices[0])
+    const s = c.createBufferSource(), g = c.createGain(); s.buffer = buf; g.gain.value = p.gain
+    s.connect(g); g.connect(padBus())
+    const v = { s, g, pad: i }; MK.voices.push(v)
+    s.onended = () => { const k = MK.voices.indexOf(v); if (k >= 0) MK.voices.splice(k, 1); try { g.disconnect() } catch (e) {} }
+    s.start(c.currentTime); MK.sounded++; Snd.played['pad'] = (Snd.played['pad'] || 0) + 1
+    return true
+  }
+  // 叩いた時刻（録音の頭からの秒）。イベントの時刻から今までの遅れを引き、聞こえるまでの遅れ（出力レイテンシ）を引く
+  const pnow = () => performance.now() / 1000
+  function tapTime(e) {
+    const c = Snd.ctx; let ago = 0
+    if (e && e.timeStamp && e.timeStamp < 1e10) ago = Math.max(0, Math.min(0.2, pnow() - e.timeStamp / 1000))
+    return pnow() - ago - ((c && (c.outputLatency || c.baseLatency)) || 0)
+  }
+  function recordTap(i, e) {
+    const t = tapTime(e) - MK.rec0
+    if (t < -BK.STEP / 2 || t >= BK.LOOP) return
+    MK.raw.push({ pad: i, t }); MK.taps++
+  }
+  // 案内のハイハットを拍ごとに（カウント4つ＋録音の16拍）
+  function scheduleTicks() {
+    const c = Snd.ctx, buf = BUF[BK.PADS[2].url + '|' + c.sampleRate]; if (!c || !buf) return
+    const out = c.createGain(); out.gain.value = 1; out.connect(Snd.master); MK.tickBus = out
+    for (let n = 0; n < 20; n++) {
+      const s = c.createBufferSource(), g = c.createGain(); s.buffer = buf; s.playbackRate.value = n % 4 === 0 ? 0.8 : 1; g.gain.value = n % 4 === 0 ? 0.4 : 0.22
+      s.connect(g); g.connect(out); s.start(c.currentTime + 0.25 + n * BK.BEAT); MK.ticks.push(s)
+    }
+  }
+  function stopTicks() { const c = Snd.ctx; for (const s of MK.ticks) { try { s.stop() } catch (e) {} } MK.ticks = []; if (MK.tickBus) { try { MK.tickBus.disconnect() } catch (e) {} MK.tickBus = null } }
+  async function mkLoopBuild() {
+    const c = Snd.ctx; if (!c) return null
+    const bufs = await Promise.all(BK.PADS.map(p => getBuf(p.url)))
+    const arr = BK.mix(mkEv(), bufs.map(b => b ? b.getChannelData(0) : null), c.sampleRate)
+    const buf = c.createBuffer(1, arr.length, c.sampleRate); buf.getChannelData(0).set(arr)
+    return buf
+  }
+  function stopMkLoop() {
+    const l = MK.loop; MK.loop = null; if (!l || !Snd.ctx) return
+    const t = Snd.ctx.currentTime
+    try { l.g.gain.cancelScheduledValues(t); l.g.gain.setValueAtTime(l.g.gain.value, t); l.g.gain.linearRampToValueAtTime(0.0001, t + 0.1); l.src.stop(t + 0.12) } catch (e) {}
+  }
+  async function mkLoopStart() {
+    stopMkLoop()
+    const c = Snd.ctx; if (!c || MK.stage !== 'review' || !MK.q.length) return
+    const my = (MK.loopTok = (MK.loopTok || 0) + 1)
+    const buf = await mkLoopBuild(); if (!buf || my !== MK.loopTok || MK.stage !== 'review') return
+    const src = c.createBufferSource(), g = c.createGain(); src.buffer = buf; src.loop = true; src.loopStart = 0; src.loopEnd = buf.length / buf.sampleRate
+    g.gain.value = BEAT_VOL; src.connect(g); g.connect(Snd.master)
+    MK.loopP0 = pnow() + 0.05; src.start(c.currentTime + 0.05)
+    MK.loop = { src, g }
+  }
+  async function openMaker() {
+    if (S.view === 'vMaker' || (S.phase && S.phase.k === 'starting')) return
+    Snd.init(); stopBeat(); Snd.loop('amb', null, 0, 0.3); $('crowd').classList.remove('hype')
+    show('vMaker'); S.phase = { k: 'maker' }
+    mkReset()
+    try { await Promise.all(BK.PADS.map(p => getBuf(p.url))) } catch (e) {}
+  }
+  function mkReset() { stopTicks(); stopMkLoop(); MK.loopTok = (MK.loopTok || 0) + 1; MK.stage = 'idle'; MK.raw = []; MK.q = []; drawMk() }
+  async function mkStart() {
+    Snd.init(); const c = Snd.ctx; if (!c) return
+    try { await Promise.all(BK.PADS.map(p => getBuf(p.url))) } catch (e) {}
+    if (c.state !== 'running') { try { await c.resume() } catch (e) {} }
+    stopTicks(); stopMkLoop(); MK.loopTok = (MK.loopTok || 0) + 1
+    MK.raw = []; MK.q = []; MK.taps = 0
+    MK.p0 = pnow() + 0.25; MK.rec0 = MK.p0 + 4 * BK.BEAT
+    scheduleTicks(); MK.stage = 'count'; drawMk(); ev('mk', 'count')
+  }
+  function mkFinish() {
+    stopTicks()
+    MK.q = BK.quantize(MK.raw); MK.stage = 'review'; drawMk(); mkLoopStart()
+    ev('mk', `review:${MK.raw.length}:${MK.q.length}`)
+  }
+  function mkAbort() { mkReset() }
+  function mkGo() {
+    if (MK.stage !== 'review' || MK.q.length < BK.MIN_HITS) return
+    S.beatSrc = 'own'; S.ownEv = mkEv(); S.beatInfo = BK.rate(MK.q)
+    save.beat = { raw: MK.raw.map(h => ({ pad: h.pad, t: +h.t.toFixed(3) })), useQ: MK.useQ }; store()
+    startBattle()
+  }
+  function mkUseLast() {
+    const b = save.beat; if (!b || !Array.isArray(b.raw) || !b.raw.length) return
+    MK.raw = b.raw.filter(h => h && h.pad >= 0 && h.pad < BK.PADS.length && isFinite(h.t)); MK.q = BK.quantize(MK.raw); MK.useQ = b.useQ !== false
+    if (MK.q.length < BK.MIN_HITS) return
+    MK.stage = 'review'; mkGo()
+  }
+  $('mkRec').onclick = () => { if (MK.stage === 'review' && MK.q.length >= BK.MIN_HITS) mkGo(); else if (MK.stage === 'idle' || MK.stage === 'review') mkStart() }
+  $('mkRedo').onclick = () => { if (MK.stage === 'review') mkStart() }
+  $('mkFix').onclick = () => { if (MK.stage !== 'review') return; MK.useQ = !MK.useQ; drawMk(); mkLoopStart() }
+  $('mkSkip').onclick = () => { S.beatSrc = 'omakase'; S.ownEv = null; S.beatInfo = null; mkReset(); startBattle() }
+  $('mkLast').onclick = mkUseLast
+  $('bBeat2').onclick = () => openMaker()
+
+  function drawMk() {
+    const t = T().mk, st = MK.stage, review = st === 'review', n = MK.q.length, busy = st === 'count' || st === 'rec'
+    $('mkT').textContent = t.title
+    $('mkHint').textContent = st === 'idle' ? t.hint : ''
+    BK.PADS.forEach((p, i) => { $('mkPads').children[i].firstChild.textContent = lang === 'ja' ? p.ja : p.en })
+    const thin = review && n < BK.MIN_HITS
+    $('mkRec').hidden = busy; $('mkStat').hidden = !busy
+    $('mkRec').textContent = review ? (thin ? t.redo : t.go) : t.rec
+    $('mkSub').hidden = !review || thin
+    $('mkRedo').textContent = t.redo
+    $('mkFix').innerHTML = `${t.fix}<b>${MK.useQ ? t.on : t.off}</b>`
+    $('mkSkip').textContent = t.skip
+    $('mkLast').hidden = !(save.beat && Array.isArray(save.beat.raw) && save.beat.raw.length)
+    $('mkLast').textContent = t.last
+    $('mkFoot').style.visibility = busy ? 'hidden' : ''
+    const info = $('mkInfo')
+    if (review) {
+      const r = BK.rate(MK.q)
+      info.textContent = thin ? (MK.raw.length ? t.thin : t.none) : BK.line(r, lang) + (n < BK.THIN_HITS ? '　' + t.sparse : '')
+      info.classList.toggle('warn', thin)
+    } else { info.textContent = ''; info.classList.remove('warn') }
+    if (!busy) $('mkTime').innerHTML = review ? '' : '12.8<small>s</small>'
+    mkDots(-1, false)
+  }
+  function mkDots(idx, past) {
+    const dots = $('mkDots').querySelectorAll('i')
+    dots.forEach((d, i) => { d.classList.toggle('on', i === idx); d.classList.toggle('past', past && i < idx) })
+  }
+  function tickMaker() {
+    const c = Snd.ctx, st = MK.stage; if (!c) return
+    if ((st === 'count' || st === 'rec') && (Snd.away || c.state === 'closed')) { mkAbort(); return }
+    const now = pnow(), t = T().mk
+    if (st === 'count') {
+      const left = Math.max(0, Math.ceil((MK.rec0 - now) / BK.BEAT))
+      const k = Math.min(4, left)
+      if ($('mkStat').dataset.k !== 'c' + k) { $('mkStat').dataset.k = 'c' + k; $('mkStat').innerHTML = `${t.ready}<b>${k}</b>` }
+      $('mkTime').innerHTML = '12.8<small>s</small>'
+      if (now >= MK.rec0) { MK.stage = 'rec'; ev('mk', 'rec') }
+    } else if (st === 'rec') {
+      const p = now - MK.rec0, left = Math.max(0, BK.LOOP - p)
+      if ($('mkStat').dataset.k !== 'rec') { $('mkStat').dataset.k = 'rec'; $('mkStat').innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/></svg>${t.recNow}` }
+      $('mkTime').innerHTML = left.toFixed(1) + '<small>s</small>'
+      mkDots(Math.min(15, Math.floor(p / BK.BEAT)), true)
+      if (p >= BK.LOOP + 0.05) { $('mkStat').dataset.k = ''; mkFinish() }
+    } else if (st === 'review' && MK.loop) {
+      const p = ((now - MK.loopP0) % BK.LOOP + BK.LOOP) % BK.LOOP
+      mkDots(now >= MK.loopP0 ? Math.floor(p / BK.BEAT) : -1, false)
+    }
   }
 
   // ---- 1小節の並べ方: 締めの言葉の最後が小節の最後の16分に来るよう右に寄せる ----
@@ -209,15 +407,15 @@
   const rivalParts = (rv, li) => rv.lines[li].map((s, k) => { const [t, r] = s.split('|'), id = `r_${rv.id}${li}${k}`; return { id, t, r, moras: VO[id] ? VO[id][0] : R.moras(r), en: '' } })
 
   async function startBattle() {
-    if (S.starting || !['idle', 'result'].includes(S.phase.k)) return
+    if (S.starting || !['idle', 'result', 'maker'].includes(S.phase.k)) return
     S.starting = true; setTimeout(() => { S.starting = false }, 600); S.phase = { k: 'starting' }
     Snd.init(); Snd.play('ok', { vol: 0.5, jitter: 0 })
-    stopBeat()
+    stopBeat(); stopMkLoop()
     const [rv, li] = pickRival()
     S.rival = rv; S.li = li; S.line = rivalParts(rv, li); S.target = { t: S.line[2].t, r: S.line[2].r }
     S.bars = [0, 1, 2, 3].map(() => ({ A: null, B: null, C: null, sc: null })); S.bar = 0; S.slot = 0; S.used = new Set(); S.results = []; S.song = null; S.events = []
     // 相手の声とビートを先に読む
-    const pre = [getBuf('snd/beat.mp3'), ...S.line.map(p => getBuf(vurl(p.id)))]
+    const pre = [S.beatSrc === 'own' ? Promise.all(BK.PADS.map(p => getBuf(p.url))) : getBuf('snd/beat.mp3'), ...S.line.map(p => getBuf(vurl(p.id)))]
     show('vStage'); $('bSkip').hidden = true; $('judges').classList.remove('on')
     $('who').innerHTML = `${lang === 'ja' ? rv.name : rv.en}<small>${lang === 'ja' ? rv.intro : rv.introEn}</small>`
     $('lyr').innerHTML = ''; $('lyr').classList.add('big'); setMC(rv.color, false)
@@ -471,7 +669,7 @@
     S.bars.forEach(b => { const C = b.C; if (!C || C.fill) return; const L = R.tail(C.w.r, S.target.r); const k = S.target.t + '|' + C.w.id; if (L >= 3 && C.w.t !== S.target.t && !save.dex[k]) { save.dex[k] = Math.min(5, L); fresh.push(C.w) } })
     save.plays++; save.best = Math.max(save.best, P.total); store()
     S.first = false
-    const res = { total: P.total, won: P.won, votes: P.votes, rank, rival: S.rival, bars: S.bars, target: S.target, fresh }
+    const res = { total: P.total, won: P.won, votes: P.votes, rank, rival: S.rival, bars: S.bars, target: S.target, fresh, beat: S.beatSrc === 'own' ? S.beatInfo : null }
     S.lastResult = res
     Snd.play(P.won ? 'win' : 'lose', { vol: 0.6, jitter: 0 }); if (P.won) Snd.play('applause', { vol: 0.5, jitter: 0, delay: 0.3 })
     renderResult(res); show('vResult')
@@ -485,6 +683,7 @@
     $('rRank').innerHTML = lang === 'ja' ? `${res.rank[1]}<small>ラッパー</small>` : `${res.rank[2]}<small>Rapper</small>`
     $('rScore').innerHTML = `<b>${res.total}</b>${t.score}`
     $('rLyr').innerHTML = res.bars.map(b => `<div>${SLOTS.slice(0, 2).map(k => disp(b[k].w)).join(' ')} <em>${disp(b.C.w)}</em></div>`).join('')
+    $('rBeat').hidden = !res.beat; $('rBeat').textContent = res.beat ? BK.line(res.beat, lang) : ''
     $('rNew').textContent = res.fresh.length ? `${t.dex} +${res.fresh.length}  ${res.fresh.map(w => lang === 'ja' ? w.t : R.romaji(w.r)).join(' / ')}` : ''
     const [n, m] = dexCount(); $('bDex2N').textContent = n + '/' + m; $('bDexN').textContent = n + '/' + m
   }
@@ -506,6 +705,7 @@
     g.save(); g.translate(300, -330); g.rotate(0.16); g.strokeStyle = res.won ? '#d4493a' : '#5d5866'; g.fillStyle = g.strokeStyle; g.lineWidth = 6; g.strokeRect(-20, -54, 190, 76); g.font = '58px "Reggae One",sans-serif'; g.fillText(res.won ? t.win : t.lose, -4, 8); g.restore()
     g.font = '46px "Yusei Magic",sans-serif'
     res.bars.forEach((b, i) => { const y = -78 + i * 124; g.fillStyle = '#1c1a22'; const head = SLOTS.slice(0, 2).map(k => disp(b[k].w)).join(' ') + ' '; g.fillText(head, -350, y); g.fillStyle = '#d4493a'; g.fillText(disp(b.C.w), -350 + g.measureText(head).width, y); if (b.sc && b.sc.L >= 2) { g.font = '900 24px "Zen Kaku Gothic New",sans-serif'; g.fillText(t.rhyme(b.sc.L), 280, y - 40); g.font = '46px "Yusei Magic",sans-serif' } })
+    if (res.beat) { g.fillStyle = '#4a4652'; g.font = '900 26px "Zen Kaku Gothic New",sans-serif'; g.fillText(BK.line(res.beat, lang), -350, 372) }
     g.restore()
     g.fillStyle = '#f2b33d'; g.font = '900 28px "Zen Kaku Gothic New",sans-serif'; g.fillText('tom3games.com', 60, 1050)
     return new Promise(ok => cv.toBlob(ok, 'image/jpeg', 0.9))
@@ -521,7 +721,7 @@
     window.open('https://x.com/intent/post?text=' + encodeURIComponent(text) + '&url=' + encodeURIComponent(SITE), '_blank', 'noopener')
   }
   $('bAgain').onclick = () => { $('crowd').classList.remove('hype'); startBattle() }
-  $('bStart').onclick = () => startBattle()
+  $('bStart').onclick = () => openMaker()
 
   // ---- 自動で遊ぶ（検査用）: best=一番合う言葉を1秒で / human=2〜4秒で7割は良い方 / random / none ----
   function autoStep() {
@@ -556,7 +756,8 @@
       if (clock() >= P.until) { S.slot++; nextSlot() }
     } else if (P.k === 'bar') {
       if (clock() >= P.until) { if (S.bar < 3) { S.bar++; S.slot = 0; nextSlot() } else startSong() }
-    } else if (P.k === 'song') tickSong()
+    } else if (P.k === 'maker') tickMaker()
+    else if (P.k === 'song') tickSong()
     else if (P.k === 'judge') { if (clock() >= P.until) finish() }
     if (P.k !== 'song' && clock() > crowdT) { $('crowd').classList.remove('jump') }
     requestAnimationFrame(frame)
@@ -566,7 +767,7 @@
   async function boot() {
     const bars = [...$('lvl').children]
     let done = 0
-    const need = ['snd/beat.mp3', 'snd/crowd.mp3', 'snd/pen1.mp3', 'snd/roar.mp3', 'snd/ooh.mp3']
+    const need = ['snd/beat.mp3', 'snd/crowd.mp3', 'snd/pen1.mp3', 'snd/roar.mp3', 'snd/ooh.mp3', ...BK.PADS.map(p => p.url)]
     const total = need.length + 1
     const bump = () => { done++; const n = Math.round(done / total * bars.length); bars.forEach((b, i) => { b.classList.toggle('on', i < n); b.classList.toggle('hot', i >= 9) }) }
     const tasks = need.map(u => fetchAB(u).catch(() => {}).then(bump))
@@ -582,8 +783,8 @@
     const n0 = plan[0].bar, bars = plan[plan.length - 1].bar - n0 + 2
     const sr = 44100, len = BAR * bars + 1
     const oc = new OfflineAudioContext(2, Math.ceil(sr * len), sr)
-    const beatBuf = await getBuf('snd/beat.mp3', oc), K = kickAt(beatBuf)
-    const src = oc.createBufferSource(); src.buffer = beatBuf; src.loop = true; src.loopStart = K; src.loopEnd = K + BAR * 4
+    const spec = await beatSpec(oc), K = spec.K
+    const src = oc.createBufferSource(); src.buffer = spec.buf; src.loop = true; src.loopStart = K; src.loopEnd = K + spec.len
     const bg = oc.createGain(); bg.gain.value = o.noBeat ? 0 : BEAT_VOL; src.connect(bg); bg.connect(oc.destination); src.start(0.5, K)
     const vd = oc.createGain(); vd.gain.value = o.noVox ? 0 : 1; vd.connect(oc.destination)
     const res = await scheduleVocals(oc, vd, plan, (n) => 0.5 + (n - n0) * BAR)
@@ -607,10 +808,17 @@
     auto: (m) => { S.auto = m },
     dbg: { pause: (v = true) => { paused = v }, step: (n = 1) => { clk += n / 60 }, speed: (v) => { speed = v } },
     setLang: (l) => { lang = l; applyLang() },
+    beat: {
+      MK, BK, beatSpec,
+      state: () => ({ stage: MK.stage, raw: MK.raw.length, q: MK.q.length, sounded: MK.sounded, voices: MK.voices.length, taps: MK.taps, useQ: MK.useQ, pos: pnow() - MK.rec0, loop: !!MK.loop, src: S.beatSrc, saved: !!save.beat }),
+      // 検査用: 叩いた時刻を直接入れて見直しの画面にする
+      inject: (list, useQ = true) => { stopTicks(); MK.raw = list.map(([pad, t]) => ({ pad, t })); MK.q = BK.quantize(MK.raw); MK.useQ = useQ; MK.stage = 'review'; if (S.view !== 'vMaker') { show('vMaker'); S.phase = { k: 'maker' } } drawMk(); return mkLoopStart() },
+      hit: (i) => padHit(i),
+    },
   }
   document.addEventListener('visibilitychange', () => { lastNow = performance.now() })
 
-  applyLang(); drawMute(); show('vTitle')
+  initMaker(); applyLang(); drawMute(); show('vTitle')
   if (!S.phase) S.phase = { k: 'idle' }
   requestAnimationFrame(frame)
   boot()

@@ -349,7 +349,7 @@ window.RAP = (() => {
         '流れてくる言葉を1つずつ拾って、4小節の歌詞を作る',
         '小節の最後の言葉が、お題と母音の並びで後ろから何文字合うかで点が決まる',
         '早く拾うほど点が乗る。最後の小節は点が倍',
-        'できた歌詞は、ビートに乗って声つきで流れる',
+        'できた歌詞は、自分で作ったビート（おまかせも選べる）に乗って、声つきで流れる',
       ],
       howNote: '母音の並び: 妄想（もうそう）＝ o・o・o・o',
       close: 'とじる', vs: 'VS', round: '決勝', yourTurn: 'お前の番', bar: '小節', pickA: '頭の言葉', pickB: '真ん中', pickC: '締めの言葉',
@@ -358,8 +358,13 @@ window.RAP = (() => {
       dexEmpty: 'まだ何も踏んでいない', back: 'もどる', score: '点', rhyme: (n) => `${n}文字韻`, parrot: 'オウム返し',
       flow: 'フロウ', inner: '中の韻', head: '頭韻', punch: 'パンチライン', fill: 'えーと…', boo: 'ブーイング',
       shareText: (rank, sc, rv, w) => `ラッパー選手権で「${rank}ラッパー」${sc}点。${rv}に${w}`,
+      mk: {
+        title: 'ビートを作れ', hint: 'パッドを叩いて、4小節ぶん録音', rec: '録音スタート', ready: '用意', recNow: '録音中', left: (s) => `残り ${s}`,
+        go: 'このビートで行く', redo: '撮り直す', fix: 'ずれ直し', on: 'あり', off: 'なし', skip: 'おまかせビートで行く', last: 'さっきのビートで行く', again: 'ビートを作り直す',
+        info: (n, k) => `叩いた数 ${n}・${k}音`, thin: '少なすぎる。撮り直すか、おまかせビートで', sparse: 'すかすか', none: '1発も叩いていない。撮り直すか、おまかせビートで',
+      },
       loading: 'マイクチェック中', skip: '曲を飛ばす', newW: '新',
-      credit: '声 VOICEVOX:玄野武宏 / 雀松朱司 / 白上虎太郎 / ちび式じい / 麒ヶ島宗麟　ビート pickentcode (CC0)　歓声 Work With Sounds / Torsten Nilsson (CC BY 4.0)',
+      credit: '声 VOICEVOX:玄野武宏 / 雀松朱司 / 白上虎太郎 / ちび式じい / 麒ヶ島宗麟　ビート pickentcode (CC0)　パッド音 pickentcode (CC0) / rubberduck (CC0) / Kakofonous (PD) / Wikimedia Commons (PD)　歓声 Work With Sounds / Torsten Nilsson (CC BY 4.0)',
     },
     en: {
       title: 'RAPPER SHOWDOWN', sub: 'Rhyme with the words flying by', start: 'Grab the mic', how: 'How to play',
@@ -368,7 +373,7 @@ window.RAP = (() => {
         'Tap words as they fly by to build 4 bars of lyrics',
         'Score comes from how many vowels of each bar\'s last word match the target, counted from the end',
         'Faster picks earn flow points. The last bar counts double',
-        'Then your lyrics play over the beat, with a voice',
+        'Then your lyrics play over your own beat (or the preset one), with a voice',
       ],
       howNote: 'The words are Japanese. Vowels: mousou = o-o-o-o',
       close: 'Close', vs: 'VS', round: 'FINAL', yourTurn: 'Your turn', bar: 'Bar', pickA: 'Opener', pickB: 'Middle', pickC: 'Closer',
@@ -377,8 +382,13 @@ window.RAP = (() => {
       dexEmpty: 'Nothing rhymed yet', back: 'Back', score: 'pts', rhyme: (n) => `${n}-vowel rhyme`, parrot: 'Parroting',
       flow: 'Flow', inner: 'Inner rhyme', head: 'Head rhyme', punch: 'Punchline', fill: 'uhh...', boo: 'Boo',
       shareText: (rank, sc, rv, w) => `RAPPER SHOWDOWN: "${rank} Rapper" ${sc} pts vs ${rv} - ${w}`,
+      mk: {
+        title: 'Make your beat', hint: 'Tap the pads. 4 bars get recorded', rec: 'Record', ready: 'Ready', recNow: 'REC', left: (s) => `${s}s left`,
+        go: 'Use this beat', redo: 'Redo', fix: 'Snap to grid', on: 'On', off: 'Off', skip: 'Use the preset beat', last: 'Use the last beat', again: 'Remake the beat',
+        info: (n, k) => `${n} hits, ${k} sounds`, thin: 'Too few hits. Redo it or use the preset beat', sparse: 'Sparse', none: 'No hits. Redo it or use the preset beat',
+      },
       loading: 'Mic check', skip: 'Skip song', newW: 'NEW',
-      credit: 'Voices VOICEVOX:Kurono Takehiro / Suzumatsu Shuji / Shirakami Kotaro / Chibishikiji / Kigashima Sourin. Beat pickentcode (CC0). Crowd Work With Sounds / Torsten Nilsson (CC BY 4.0)',
+      credit: 'Voices VOICEVOX:Kurono Takehiro / Suzumatsu Shuji / Shirakami Kotaro / Chibishikiji / Kigashima Sourin. Beat pickentcode (CC0). Pad sounds pickentcode (CC0) / rubberduck (CC0) / Kakofonous (PD) / Wikimedia Commons (PD). Crowd Work With Sounds / Torsten Nilsson (CC BY 4.0)',
     },
   }
 
