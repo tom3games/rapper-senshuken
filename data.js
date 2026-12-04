@@ -364,7 +364,7 @@ window.RAP = (() => {
         info: (n, k) => `叩いた数 ${n}・${k}音`, thin: '少なすぎる。撮り直すか、おまかせビートで', sparse: 'すかすか', none: '1発も叩いていない。撮り直すか、おまかせビートで',
       },
       loading: 'マイクチェック中', skip: '曲を飛ばす', newW: '新',
-      credit: '声 VOICEVOX:玄野武宏 / 雀松朱司 / 白上虎太郎 / ちび式じい / 麒ヶ島宗麟　ビート pickentcode (CC0)　パッド音 pickentcode (CC0) / rubberduck (CC0) / Kakofonous (PD) / Wikimedia Commons (PD)　歓声 Work With Sounds / Torsten Nilsson (CC BY 4.0)',
+      credit: '声 VOICEVOX:玄野武宏 / 雀松朱司 / 白上虎太郎 / ちび式じい / 麒ヶ島宗麟　ビート pickentcode (CC0)　パッド音 stargate-sample-pack (CC0)　歓声 Work With Sounds / Torsten Nilsson (CC BY 4.0)',
     },
     en: {
       title: 'RAPPER SHOWDOWN', sub: 'Rhyme with the words flying by', start: 'Grab the mic', how: 'How to play',
@@ -388,7 +388,7 @@ window.RAP = (() => {
         info: (n, k) => `${n} hits, ${k} sounds`, thin: 'Too few hits. Redo it or use the preset beat', sparse: 'Sparse', none: 'No hits. Redo it or use the preset beat',
       },
       loading: 'Mic check', skip: 'Skip song', newW: 'NEW',
-      credit: 'Voices VOICEVOX:Kurono Takehiro / Suzumatsu Shuji / Shirakami Kotaro / Chibishikiji / Kigashima Sourin. Beat pickentcode (CC0). Pad sounds pickentcode (CC0) / rubberduck (CC0) / Kakofonous (PD) / Wikimedia Commons (PD). Crowd Work With Sounds / Torsten Nilsson (CC BY 4.0)',
+      credit: 'Voices VOICEVOX:Kurono Takehiro / Suzumatsu Shuji / Shirakami Kotaro / Chibishikiji / Kigashima Sourin. Beat pickentcode (CC0). Pad sounds stargate-sample-pack (CC0). Crowd Work With Sounds / Torsten Nilsson (CC BY 4.0)',
     },
   }
 

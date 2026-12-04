@@ -1,6 +1,5 @@
-// ビートメーカーのパッド6つの単発音を、手持ちの録音素材から切り出す（合成音は使わない・ダウンロードしない）。node tools/mkpads.mjs
-// 出所は CREDITS.md。元: lofi ビート（CC0）からキック・スネア・ベース / Jazz ride pattern（Public domain）からハイハット代わり /
-// Slow starting applause（Public domain）からクラップ / 100-cc0-sfx-2 の wood_hit_01（CC0）からパーカッション
+// ビートメーカーのパッド6つの単発音を作る（合成音は使わない）。node tools/mkpads.mjs
+// 出所は CREDITS.md。ドラムは stargate-sample-pack（CC0）、メトロノームは 51 UI SFX（CC0）
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -8,16 +7,18 @@ const A = process.env.HOME + '/Desktop/claudecode/_assets/audio'
 const OUT = import.meta.dirname + '/../snd/pad'
 const LOFI = A + '/music/japanese-lofi-hiphop-track/gods_notebook_-_main_theme.mp3'
 const ff = (...a) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...a])
+const SG = A + '/stargate-drums'   // stargate-sample-pack（CC0）。2026-12-05 本人「ドラムの音も差し替えて」でダウンロード
 const pads = {
-  // [入力, 開始秒, 長さ秒, フィルタ, 頭のフェード, 終わりのフェード, 目標ピーク dB]
-  kick:  [LOFI, 26.655, 0.40, 'lowpass=f=140,volume=16dB,asoftclip=type=atan,lowpass=f=1800', 0.002, 0.14],   // 140Hz 以下だけだとスマホのスピーカーで聞こえない。軽く歪ませて倍音を足す（2026-12-04 本人「楽器の音ちゃんと入ってる？」）
-  snare: [LOFI, 27.440, 0.22, 'highpass=f=260', 0.001, 0.14],
-  bass:  [LOFI, 27.620, 0.46, 'lowpass=f=300,volume=10dB,asoftclip=type=atan,lowpass=f=1400', 0.012, 0.16],
-  hat:   [A + '/commons/cymbal/Jazz_ride_pattern.ogg', 0.560, 0.16, 'highpass=f=5000', 0.001, 0.10],
-  clap:  [A + '/commons/venue/Slow_starting_applause.ogg', 2.415, 0.17, 'highpass=f=500', 0.001, 0.08],
-  // メトロノーム（パッドとは別の音。ハイハット代わりのライドは金属っぽくて叩いた音と紛らわしかった 2026-12-04 本人）
+  // [入力, 開始秒, 長さ秒, フィルタ, 頭のフェード, 終わりのフェード]
+  kick:  [SG + '/347166__dvbeats__kick-drum-1.wav', 0, 0.25, 'highpass=f=30', 0.0005, 0.08],
+  snare: [SG + '/212233__alexthegr81__tapesnare-5.wav', 0, 0.15, 'highpass=f=90', 0.0005, 0.06],
+  // 808 の低いベース。スマホのスピーカーでも聞こえるよう軽く歪ませて倍音を足す
+  bass:  [SG + '/sdbkit-sub-a.wav', 0, 0.55, 'volume=8dB,asoftclip=type=atan,lowpass=f=1600', 0.002, 0.2],
+  hat:   [SG + '/439766__twentytwentymusic__electronic-closed-hat-9.wav', 0, 0.12, 'highpass=f=3000', 0.0005, 0.05],
+  clap:  [SG + '/448221__toxicfilmzsrsounds__hip-hop-clap.wav', 0, 0.076, 'highpass=f=200', 0.0005, 0.03],
+  // メトロノーム（パッドとは別の音。金属っぽいと叩いた音と紛らわしい 2026-12-04 本人）
   tick:  [A + '/51-ui-sound-effects-buttons-switches-and-clicks/UI_SFX_Set/click1.wav', 0, 0.08, 'highpass=f=200', 0.0005, 0.03],
-  perc:  [A + '/100-cc0-sfx-2/sfx_100_v2/sfx100v2_wood_hit_01.ogg', 0.025, 0.30, 'highpass=f=120', 0.0005, 0.12],
+  perc:  [SG + '/219157__jagadamba__bongo01.wav', 0, 0.3, 'highpass=f=100', 0.0005, 0.12],
 }
 fs.mkdirSync(OUT, { recursive: true })
 const TMP = fs.mkdtempSync(os.tmpdir() + '/pads-')
