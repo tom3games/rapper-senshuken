@@ -10,11 +10,13 @@ const LOFI = A + '/music/japanese-lofi-hiphop-track/gods_notebook_-_main_theme.m
 const ff = (...a) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...a])
 const pads = {
   // [入力, 開始秒, 長さ秒, フィルタ, 頭のフェード, 終わりのフェード, 目標ピーク dB]
-  kick:  [LOFI, 26.655, 0.40, 'lowpass=f=140', 0.002, 0.14],
+  kick:  [LOFI, 26.655, 0.40, 'lowpass=f=140,volume=16dB,asoftclip=type=atan,lowpass=f=1800', 0.002, 0.14],   // 140Hz 以下だけだとスマホのスピーカーで聞こえない。軽く歪ませて倍音を足す（2026-12-04 本人「楽器の音ちゃんと入ってる？」）
   snare: [LOFI, 27.440, 0.22, 'highpass=f=260', 0.001, 0.14],
-  bass:  [LOFI, 27.620, 0.46, 'lowpass=f=300', 0.012, 0.16],
+  bass:  [LOFI, 27.620, 0.46, 'lowpass=f=300,volume=10dB,asoftclip=type=atan,lowpass=f=1400', 0.012, 0.16],
   hat:   [A + '/commons/cymbal/Jazz_ride_pattern.ogg', 0.560, 0.16, 'highpass=f=5000', 0.001, 0.10],
   clap:  [A + '/commons/venue/Slow_starting_applause.ogg', 2.415, 0.17, 'highpass=f=500', 0.001, 0.08],
+  // メトロノーム（パッドとは別の音。ハイハット代わりのライドは金属っぽくて叩いた音と紛らわしかった 2026-12-04 本人）
+  tick:  [A + '/51-ui-sound-effects-buttons-switches-and-clicks/UI_SFX_Set/click1.wav', 0, 0.08, 'highpass=f=200', 0.0005, 0.03],
   perc:  [A + '/100-cc0-sfx-2/sfx_100_v2/sfx100v2_wood_hit_01.ogg', 0.025, 0.30, 'highpass=f=120', 0.0005, 0.12],
 }
 fs.mkdirSync(OUT, { recursive: true })

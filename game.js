@@ -225,9 +225,10 @@
     if (t < -BK.STEP / 2 || t >= BK.LOOP) return
     MK.raw.push({ pad: i, t }); MK.taps++
   }
-  // 案内のハイハットを拍ごとに（カウント4つ＋録音の16拍）
+  // メトロノームを拍ごとに（カウント4つ＋録音の16拍）。パッドと別の木のクリック（ハイハットだと金属っぽく紛らわしい 2026-12-04 本人）
+  const TICK = 'snd/pad/tick.wav'
   function scheduleTicks() {
-    const c = Snd.ctx, buf = BUF[BK.PADS[2].url + '|' + c.sampleRate]; if (!c || !buf) return
+    const c = Snd.ctx, buf = c && BUF[TICK + '|' + c.sampleRate]; if (!c || !buf) return
     const out = c.createGain(); out.gain.value = 1; out.connect(Snd.master); MK.tickBus = out
     for (let n = 0; n < 20; n++) {
       const s = c.createBufferSource(), g = c.createGain(); s.buffer = buf; s.playbackRate.value = n % 4 === 0 ? 0.8 : 1; g.gain.value = n % 4 === 0 ? 0.4 : 0.22
@@ -262,12 +263,12 @@
     Snd.init(); stopBeat(); Snd.loop('amb', null, 0, 0.3); $('crowd').classList.remove('hype')
     show('vMaker'); S.phase = { k: 'maker' }
     mkReset()
-    try { await Promise.all(BK.PADS.map(p => getBuf(p.url))) } catch (e) {}
+    try { await Promise.all([...BK.PADS.map(p => getBuf(p.url)), getBuf(TICK)]) } catch (e) {}
   }
   function mkReset() { stopTicks(); stopMkLoop(); MK.loopTok = (MK.loopTok || 0) + 1; MK.stage = 'idle'; MK.raw = []; MK.q = []; drawMk() }
   async function mkStart() {
     Snd.init(); const c = Snd.ctx; if (!c) return
-    try { await Promise.all(BK.PADS.map(p => getBuf(p.url))) } catch (e) {}
+    try { await Promise.all([...BK.PADS.map(p => getBuf(p.url)), getBuf(TICK)]) } catch (e) {}
     if (c.state !== 'running') { try { await c.resume() } catch (e) {} }
     stopTicks(); stopMkLoop(); MK.loopTok = (MK.loopTok || 0) + 1
     MK.raw = []; MK.q = []; MK.taps = 0
