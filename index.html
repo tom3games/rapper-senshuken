@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<script id="ghMove">if(location.hostname==='tom3games.github.io'&&!/[?&]guest=/.test(location.search)){location.replace('https://tom3games.com/play/rapper-senshuken/'+location.search+location.hash)}</script>
+<link rel="canonical" href="https://tom3games.com/play/rapper-senshuken/">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>ラッパー選手権 | 流れてくる言葉で韻を踏むバカゲー</title>
+<meta name="description" content="相手のラッパーが先に1小節かましてくる。画面を流れる言葉を拾って4小節の歌詞を作り、お題と韻を踏め。できた歌詞はビートに乗って声つきで1曲流れる。踏めた韻は図鑑に貯まる。無料・スマホのブラウザで遊べる。">
+<meta name="theme-color" content="#141114">
+<meta property="og:type" content="website">
+<meta property="og:title" content="ラッパー選手権">
+<meta property="og:description" content="流れてくる言葉を拾って韻を踏め。できた歌詞はビートに乗って声つきで流れる。">
+<meta property="og:image" content="https://tom3games.com/play/rapper-senshuken/og.png?v=1">
+<meta property="og:url" content="https://tom3games.com/play/rapper-senshuken/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="ラッパー選手権">
+<meta name="twitter:description" content="流れてくる言葉を拾って韻を踏め。できた歌詞はビートに乗って声つきで流れる。">
+<meta name="twitter:image" content="https://tom3games.com/play/rapper-senshuken/og.png?v=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23141114'/%3E%3Crect x='22' y='6' width='20' height='30' rx='10' fill='%23f2b33d'/%3E%3Cpath d='M16 30c0 10 7 16 16 16s16-6 16-16' fill='none' stroke='%23f2b33d' stroke-width='4'/%3E%3Cpath d='M32 46v12' stroke='%23f2b33d' stroke-width='4'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Reggae+One&family=Yusei+Magic&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+[hidden]{display:none!important}
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --night:#141114;--stage:#1d181c;--amber:#f2b33d;--amber-hi:#ffd57a;--amber-dk:#8a5d14;
+  --paper:#f3efe4;--rule:#a9bcd8;--margin:#d4493a;--ink:#1c1a22;--ink2:#4a4652;--dim:#9b9097;
+  --sans:'Zen Kaku Gothic New','Hiragino Sans','Yu Gothic',sans-serif;--hand:'Yusei Magic','Hiragino Maru Gothic ProN',sans-serif;--sign:'Reggae One','Hiragino Sans',sans-serif;
+}
+html{background:var(--night);touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html,body{height:100%;color:var(--paper);font-family:var(--sans);-webkit-tap-highlight-color:transparent}
+body{overflow:hidden;background:var(--night);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button,a{touch-action:manipulation}
+button{font-family:inherit;color:inherit;font-size:inherit;border:0;background:none;cursor:pointer}
+:focus-visible{outline:2px solid var(--amber-hi);outline-offset:2px}
+.view{position:fixed;inset:0;z-index:10;overflow:hidden;display:flex;flex-direction:column}
+
+/* 舞台の背景: スポットライトと客の頭 */
+#stage{position:fixed;inset:0;z-index:0;overflow:hidden;background:radial-gradient(120% 70% at 50% -10%,#3a2a22 0%,#1d181c 45%,#110e11 100%)}
+#stage .spot{position:absolute;top:-10%;width:70%;height:95%;background:linear-gradient(180deg,rgba(255,214,140,.22),rgba(255,214,140,0) 85%);clip-path:polygon(42% 0,58% 0,100% 100%,0 100%);transform-origin:50% 0;mix-blend-mode:screen}
+#stage .s1{left:-12%;transform:rotate(-14deg)}#stage .s2{right:-12%;transform:rotate(14deg);opacity:.7}
+#crowd{position:absolute;left:-4%;right:-4%;bottom:0;height:120px;transition:transform .12s}
+#crowd svg{width:100%;height:100%;display:block}
+#crowd.jump{transform:translateY(-10px)}
+#crowd .hands{opacity:0;transition:opacity .15s}
+#crowd.hype .hands{opacity:1}
+
+/* 右上 */
+#corner{position:fixed;top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));z-index:80;display:flex;gap:6px}
+#corner button{height:36px;min-width:40px;padding:0 9px;background:rgba(20,17,20,.7);color:var(--amber-hi);font-weight:900;font-size:13px;display:flex;align-items:center;justify-content:center;border-bottom:2px solid var(--amber-dk)}
+#corner svg{width:20px;height:20px;fill:currentColor}
+
+/* 読み込み: マイクチェック */
+#loading{position:fixed;inset:0;z-index:100;background:var(--night);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .35s}
+#loading svg{width:70px;height:120px}
+#loading p{font-family:var(--hand);font-size:16px;color:var(--amber)}
+#lvl{display:flex;gap:4px;height:14px}
+#lvl i{width:10px;background:#3a3237}
+#lvl i.on{background:var(--amber)}
+#lvl i.on.hot{background:#e0533d}
+.wob{animation:wob 1.2s ease-in-out infinite}
+@keyframes wob{50%{transform:rotate(4deg)}}
+
+/* タイトル: 対戦表のフライヤー */
+#vTitle{align-items:center;justify-content:flex-start;padding:max(52px,calc(env(safe-area-inset-top) + 44px)) 18px calc(16px + env(safe-area-inset-bottom) + var(--inapp-bot,0px))}
+#flyer{position:relative;width:min(100%,380px);flex:1;min-height:0;display:flex;flex-direction:column;align-items:stretch}
+#tTitle{font-family:var(--sign);font-size:clamp(40px,12.5vw,58px);line-height:1.02;color:var(--paper);letter-spacing:.01em;transform:rotate(-4deg);transform-origin:left;margin:6px 0 4px;text-shadow:3px 3px 0 #000}
+#tTitle span{display:block;color:var(--amber)}
+#tSub{font-family:var(--hand);font-size:16px;color:var(--amber-hi);margin:10px 0 0 4px}
+#bracket{flex:1;min-height:0;max-height:200px;position:relative;margin:auto 0}
+#bracket .bk svg{display:block;width:34px;height:46px;margin-bottom:2px}
+#bracket .bk[style*="right"] svg{margin-left:auto}
+#bracket > svg{position:absolute;inset:0;width:100%;height:100%}
+.bk{position:absolute;font-weight:900;font-size:13px;color:var(--dim);white-space:nowrap}
+.bk.me{color:var(--amber);font-size:15px}
+#bracket .bk.me svg{margin:0 auto 2px}
+#tBtns{display:flex;flex-direction:column;align-items:center;gap:10px;width:100%;flex:none}
+#bStart{width:min(100%,320px);height:62px;background:var(--amber);color:#1b1206;font-family:var(--sign);font-size:24px;box-shadow:0 6px 0 var(--amber-dk);border-radius:6px;display:flex;align-items:center;justify-content:center;gap:10px}
+#bStart:active{transform:translateY(4px);box-shadow:0 2px 0 var(--amber-dk)}
+#bStart svg{width:22px;height:30px}
+#tRow{display:flex;gap:18px;align-items:center}
+#tRow button{font-weight:700;font-size:14px;color:var(--paper);padding:8px 4px;border-bottom:1px dashed rgba(243,239,228,.4)}
+#tRow b{color:var(--amber);font-family:var(--hand);font-weight:400;margin-left:4px}
+
+/* 対戦の画面 */
+#vBattle{padding-top:max(8px,env(safe-area-inset-top))}
+#top{flex:none;padding:6px 12px 0;position:relative;z-index:3}
+#rival{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--dim);font-weight:700;padding-right:96px;min-height:36px}
+#rival b{color:var(--paper);font-family:var(--sign);font-weight:400;font-size:16px;white-space:nowrap;flex:none}
+#rvIntro{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#rival .dot{width:10px;height:10px;border-radius:50%;flex:none}
+#odai{display:flex;align-items:flex-end;gap:12px;margin-top:4px}
+#odaiLbl{font-size:11px;font-weight:900;color:#1b1206;background:var(--amber);padding:2px 6px;transform:rotate(-3deg);margin-bottom:8px}
+#odaiW{font-family:var(--sign);font-size:34px;line-height:1.05;color:var(--paper)}
+#odaiR{font-size:12px;color:var(--dim);letter-spacing:.06em}
+#odaiV{display:flex;gap:3px;margin-left:auto;margin-bottom:4px}
+#odaiV i{font-style:normal;font-family:var(--hand);font-size:18px;width:24px;height:28px;display:flex;align-items:center;justify-content:center;background:#2a2228;color:var(--amber-hi);border-bottom:2px solid var(--amber-dk)}
+/* 16個の LED（残り時間。拍で消える） */
+#steps{display:grid;grid-template-columns:repeat(16,1fr);gap:3px;margin-top:8px}
+#steps i{height:7px;background:#3a2f34}
+#steps i.on{background:var(--amber)}
+#steps i.on:nth-child(4n+1){background:var(--amber-hi)}
+#steps i.late.on{background:#e0533d}
+#slotLbl{font-size:12px;font-weight:900;color:var(--amber-hi);margin-top:6px;height:16px;letter-spacing:.08em}
+
+/* 言葉が流れる所 */
+#flow{flex:1;min-height:0;position:relative;z-index:2;overflow:hidden}
+.w{position:absolute;left:0;top:0;padding:4px 8px;color:#fff;font-family:var(--sign);font-size:23px;line-height:1.05;white-space:nowrap;will-change:transform;cursor:pointer;touch-action:none;text-align:center;text-shadow:-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000,2px 2px 0 #000,0 3px 0 #000}
+.w small{display:block;font-family:var(--sans);font-size:11px;font-weight:700;color:var(--amber-hi);margin-top:1px;letter-spacing:.04em;text-shadow:0 1px 2px #000,0 0 3px #000}
+.w.picked{color:var(--amber);transition:opacity .3s;opacity:0}
+.w.gone{opacity:0;pointer-events:none}
+
+/* リリック帳 */
+#book{flex:none;position:relative;z-index:3;margin:0 8px calc(8px + env(safe-area-inset-bottom) + var(--inapp-bot,0px));background:var(--paper);color:var(--ink);padding:8px 10px 6px 34px;box-shadow:0 -2px 0 rgba(0,0,0,.2),0 8px 20px rgba(0,0,0,.5);transform:rotate(-.6deg);background-image:repeating-linear-gradient(180deg,transparent 0 29px,var(--rule) 29px 30px);background-position:0 7px}
+#book::before{content:'';position:absolute;left:24px;top:0;bottom:0;width:1.5px;background:var(--margin);opacity:.8}
+.ln{height:30px;display:flex;align-items:flex-end;gap:6px;font-family:var(--hand);font-size:clamp(14px,4.4vw,17px);white-space:nowrap;position:relative;padding-bottom:3px}
+.ln .cells{display:flex;gap:6px;min-width:0;flex:1;overflow:hidden;align-items:flex-end}
+.ln .no{position:absolute;left:-26px;bottom:5px;width:18px;text-align:center;font-family:var(--sans);font-size:10px;font-weight:900;color:var(--margin)}
+.ln.cur .no{color:#fff;background:var(--margin);border-radius:50%;height:18px;line-height:18px}
+.ln .sl{color:var(--ink)}
+.ln .sl.blank{color:transparent;border-bottom:2px dotted #9a93a3;min-width:44px}
+.ln .sl.blank.now{border-bottom-color:var(--margin);animation:blink .8s steps(2) infinite}
+@keyframes blink{50%{border-bottom-color:transparent}}
+.ln .sl.fill{color:#8b8596}
+.ln .stamp{margin-left:auto;font-family:var(--sans);font-weight:900;font-size:12px;color:var(--margin);border:2px solid var(--margin);padding:0 5px;line-height:18px;transform:rotate(-6deg);flex:none}
+.ln .stamp.big{background:var(--margin);color:#fff}
+.ln .stamp.zero{color:#8b8596;border-color:#8b8596}
+#pop{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%) rotate(-5deg);z-index:6;font-family:var(--sign);font-size:44px;color:var(--amber-hi);text-shadow:3px 3px 0 #000,0 0 18px rgba(242,179,61,.6);pointer-events:none;white-space:nowrap;opacity:0}
+#pop.on{animation:pop .9s ease-out forwards}
+#pop small{display:block;font-size:18px;color:var(--paper);text-align:center;font-family:var(--sans);font-weight:900}
+@keyframes pop{0%{opacity:0;transform:translate(-50%,-50%) scale(1.8) rotate(-5deg)}15%{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(-5deg)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-60%) scale(1) rotate(-5deg)}}
+
+/* 相手の小節・ステージ（カラオケ） */
+#vStage{align-items:stretch;justify-content:flex-start;padding:max(56px,calc(env(safe-area-inset-top) + 48px)) 16px calc(150px + env(safe-area-inset-bottom))}
+#who{font-family:var(--sign);font-size:20px;color:var(--amber);margin-bottom:12px;transform:rotate(-2deg)}
+#who small{font-family:var(--sans);font-weight:700;font-size:12px;color:var(--dim);margin-left:8px}
+#lyr{display:flex;flex-direction:column;gap:10px}
+.kl{font-family:var(--sign);font-size:clamp(22px,7vw,30px);line-height:1.25;color:rgba(243,239,228,.28);transition:opacity .3s}
+.kl.done{color:rgba(243,239,228,.5)}
+.kl .k{display:inline-block;margin-right:.18em}
+.kl .k.on{color:var(--paper)}
+.kl .k.end.on{color:var(--amber-hi)}
+.kl .k small{display:block;font-family:var(--sans);font-size:11px;font-weight:700;color:var(--dim);line-height:1.1}
+.kl.rv .k.on{color:var(--rv,#c9a66b)}
+.kl .tag{font-family:var(--sans);font-size:12px;font-weight:900;color:var(--margin);margin-left:6px;vertical-align:middle;background:var(--paper);padding:0 4px}
+#bSkip{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(128px + env(safe-area-inset-bottom) + var(--inapp-bot,0px));z-index:12;font-size:12px;font-weight:700;color:var(--dim);padding:8px 14px;border:1px solid #4a3f46}
+#mc{position:absolute;right:-6px;bottom:96px;height:min(44%,300px);width:auto;z-index:-1;transition:transform .35s,opacity .3s;opacity:.95}
+#mc .cap{fill:var(--mcc,#c9a66b)}
+#mc.me{right:auto;left:-6px;transform:scaleX(-1)}
+#mc.hide{opacity:0}
+#lyr.big .kl{font-size:clamp(28px,9vw,40px)}
+#vs{position:absolute;left:0;right:0;top:34%;text-align:center;font-family:var(--sign);font-size:64px;color:var(--amber);text-shadow:4px 4px 0 #000;opacity:0;pointer-events:none}
+#vs.on{animation:pop 1.6s ease-out forwards}
+#vs small{display:block;font-size:20px;color:var(--paper)}
+
+/* 判定 */
+#judges{position:absolute;left:0;right:0;top:40%;display:flex;justify-content:center;gap:22px;opacity:0;transition:opacity .3s}
+#judges.on{opacity:1}
+.jd{width:70px;text-align:center}
+.jd svg{width:60px;height:90px;display:block;margin:0 auto}
+.jd .flag{transition:transform .25s;transform-origin:30px 70px;transform:rotate(80deg)}
+.jd.up .flag{transform:rotate(0deg)}
+
+/* 結果: 対戦後のフライヤー */
+#vResult{align-items:center;justify-content:center;padding:max(50px,calc(env(safe-area-inset-top) + 44px)) 14px calc(10px + env(safe-area-inset-bottom) + var(--inapp-bot,0px));background:rgba(12,10,12,.55)}
+#sheet{width:min(100%,390px);background:var(--paper);color:var(--ink);padding:16px 16px 12px;position:relative;box-shadow:0 10px 30px rgba(0,0,0,.6);flex:0 1 auto;min-height:0;display:flex;flex-direction:column}
+#rWL{position:absolute;right:14px;top:12px;font-family:var(--sign);font-size:34px;color:var(--margin);line-height:1.1}
+#rWL.lose{color:#5d5866;border-color:#5d5866}
+#rVs{font-size:12px;font-weight:700;color:var(--ink2)}
+#rRank{font-family:var(--sign);font-size:clamp(30px,10vw,40px);line-height:1.05;margin-top:6px;padding-right:70px}
+#rRank small{display:block;font-size:16px;color:var(--ink2)}
+#rScore{font-family:var(--hand);font-size:20px;margin-top:4px}
+#rScore b{font-family:var(--sign);font-weight:400;font-size:34px;color:var(--margin);margin-right:4px}
+#rLyr{margin-top:8px;border-top:1.5px solid var(--ink);padding-top:6px;font-family:var(--hand);font-size:15px;line-height:1.5;min-height:0;overflow:hidden}
+#rLyr div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#rLyr em{font-style:normal;color:var(--margin)}
+#rNew{font-size:12px;font-weight:900;color:var(--margin);margin-top:6px}
+.rBtns{display:flex;gap:10px;margin-top:14px;width:min(100%,390px);flex:none}
+#bAgain{flex:1;height:56px;background:var(--amber);color:#1b1206;font-family:var(--sign);font-size:22px;box-shadow:0 5px 0 var(--amber-dk);border-radius:6px}
+#bAgain:active{transform:translateY(3px);box-shadow:0 2px 0 var(--amber-dk)}
+#bPost{width:56px;height:56px;background:#000;border:1.5px solid #555;border-radius:6px;display:flex;align-items:center;justify-content:center}
+#bPost svg{width:22px;height:22px;fill:#fff}
+#bDex2{margin-top:10px;font-weight:700;font-size:14px;color:var(--paper);border-bottom:1px dashed rgba(243,239,228,.5);padding:4px 2px;flex:none}
+#bDex2 b{color:var(--amber);font-family:var(--hand);font-weight:400;margin-left:4px}
+
+/* 図鑑 */
+#vDex{background:rgba(12,10,12,.92);z-index:40;padding:max(50px,calc(env(safe-area-inset-top) + 44px)) 12px calc(12px + env(safe-area-inset-bottom) + var(--inapp-bot,0px))}
+#dexHead{display:flex;align-items:baseline;gap:10px;flex:none}
+#dexHead h2{font-family:var(--sign);font-weight:400;font-size:26px;color:var(--amber)}
+#dexHead span{font-size:13px;font-weight:700;color:var(--dim)}
+#dexTabs{display:flex;gap:4px;flex-wrap:wrap;margin:10px 0 8px;flex:none}
+#dexTabs button{font-family:var(--hand);font-size:15px;padding:4px 8px;background:#2a2228;color:var(--paper);border-bottom:2px solid transparent}
+#dexTabs button.on{background:var(--paper);color:var(--ink);border-bottom-color:var(--margin)}
+#dexTabs button i{font-style:normal;font-family:var(--sans);font-size:10px;font-weight:700;color:var(--dim);margin-left:3px}
+#dexTabs button.on i{color:var(--ink2)}
+#dexPage{flex:1;min-height:0;overflow:hidden;background:var(--paper);color:var(--ink);padding:10px;display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:min-content;gap:6px;align-content:start}
+.dx{font-family:var(--hand);font-size:15px;line-height:1.1;padding:5px 4px;border:1.5px solid var(--ink);text-align:center;min-height:40px;display:flex;flex-direction:column;justify-content:center}
+.dx small{font-family:var(--sans);font-size:9px;font-weight:700;color:var(--margin)}
+.dx.no{border-style:dashed;border-color:#b3adb9;color:#b3adb9;font-family:var(--sans);font-size:12px;letter-spacing:.1em}
+#dexMore{font-size:12px;color:var(--ink2);grid-column:1/-1;text-align:center;font-weight:700}
+#bDexClose{margin-top:10px;align-self:center;height:46px;padding:0 30px;background:var(--amber);color:#1b1206;font-weight:900;font-size:16px;border-radius:6px;flex:none}
+
+/* 遊び方 */
+#vHow{background:rgba(12,10,12,.9);z-index:40;align-items:center;justify-content:center;padding:20px 16px calc(20px + env(safe-area-inset-bottom))}
+#howCard{background:var(--paper);color:var(--ink);padding:18px 18px 14px 40px;width:min(100%,390px);position:relative;background-image:repeating-linear-gradient(180deg,transparent 0 27px,var(--rule) 27px 28px);transform:rotate(-.8deg)}
+#howCard::before{content:'';position:absolute;left:28px;top:0;bottom:0;width:1.5px;background:var(--margin)}
+#howCard h2{font-family:var(--sign);font-weight:400;font-size:22px;margin-bottom:6px}
+#howCard ol{font-family:var(--hand);font-size:15px;line-height:1.85;padding-left:16px}
+#howNote{font-size:12px;font-weight:700;color:var(--margin);margin-top:6px}
+#howCredit{font-size:9.5px;line-height:1.45;color:var(--ink2);margin-top:10px}
+#bHowClose{display:block;margin:12px auto 0;height:44px;padding:0 30px;background:var(--ink);color:var(--paper);font-weight:900;border-radius:6px}
+
+#boot-err{position:fixed;inset:auto 8px 8px 8px;z-index:200;background:#fff;color:#b00;font:12px/1.4 monospace;white-space:pre-wrap;padding:10px;border-radius:8px}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="spot s1"></div><div class="spot s2"></div>
+  <div id="crowd"><svg viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden="true">
+    <g class="hands" fill="#0a080a"><path d="M38 52l-6-34 7-1 5 33zM120 46l3-36 7 1-3 36zM205 50l-4-38 7-1 4 38zM292 46l5-34 7 1-5 34zM360 54l-2-36 7 0 2 36z"/></g>
+    <g fill="#0a080a"><circle cx="20" cy="78" r="18"/><circle cx="58" cy="70" r="20"/><circle cx="98" cy="82" r="17"/><circle cx="136" cy="68" r="21"/><circle cx="176" cy="80" r="18"/><circle cx="214" cy="70" r="20"/><circle cx="254" cy="82" r="17"/><circle cx="292" cy="68" r="21"/><circle cx="330" cy="78" r="18"/><circle cx="372" cy="70" r="20"/><rect x="0" y="86" width="400" height="34"/></g>
+  </svg></div>
+</div>
+
+<div id="loading"><svg viewBox="0 0 70 120" class="wob" aria-hidden="true"><rect x="20" y="4" width="30" height="48" rx="15" fill="#2a2228" stroke="#f2b33d" stroke-width="3"/><path d="M26 18h18M26 26h18M26 34h18" stroke="#f2b33d" stroke-width="2"/><path d="M10 44c0 16 11 26 25 26s25-10 25-26" fill="none" stroke="#f2b33d" stroke-width="3"/><path d="M35 70v30M20 112h30" stroke="#f2b33d" stroke-width="4"/></svg>
+  <div id="lvl"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <p id="loadT">マイクチェック中</p></div>
+
+<div id="corner"><button id="bLang" type="button">EN</button><button id="bMute" type="button" aria-label="sound"><svg viewBox="0 0 24 24"><path id="muteIco" d="M4 9h4l5-4v14l-5-4H4zM16 8c2 2 2 6 0 8M18.5 5.5c3.5 3.5 3.5 9.5 0 13"/></svg></button></div>
+
+<main id="vTitle" class="view">
+  <div id="flyer">
+    <h1 id="tTitle"><span>ラッパー</span>選手権</h1>
+    <p id="tSub"></p>
+    <div id="bracket"><svg viewBox="0 0 300 200" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="#6b5e63" stroke-width="2"><path d="M4 30h80v100h-80M84 80h50"/><path d="M296 30h-80v100h80M216 80h-50"/></g><path d="M134 80h32M150 80V24" fill="none" stroke="#f2b33d" stroke-width="3"/></svg></div>
+  </div>
+  <div id="tBtns">
+    <button id="bStart" type="button"><svg viewBox="0 0 22 30" aria-hidden="true"><rect x="5" y="1" width="12" height="18" rx="6" fill="#1b1206"/><path d="M2 14c0 6 4 9 9 9s9-3 9-9" fill="none" stroke="#1b1206" stroke-width="2.4"/><path d="M11 23v6" stroke="#1b1206" stroke-width="2.4"/></svg><span id="bStartT"></span></button>
+    <div id="tRow"><button id="bHow" type="button"></button><button id="bDex" type="button"><span id="bDexT"></span><b id="bDexN"></b></button></div>
+  </div>
+</main>
+
+<main id="vBattle" class="view" hidden>
+  <div id="top">
+    <div id="rival"><span class="dot" id="rvDot"></span><b id="rvName"></b><span id="rvIntro"></span></div>
+    <div id="odai"><span id="odaiLbl"></span><div><div id="odaiW"></div><div id="odaiR"></div></div><div id="odaiV"></div></div>
+    <div id="steps"></div>
+    <div id="slotLbl"></div>
+  </div>
+  <div id="flow"></div>
+  <div id="pop"></div>
+  <div id="book"></div>
+</main>
+
+<main id="vStage" class="view" hidden>
+  <svg id="mc" viewBox="0 0 120 200" aria-hidden="true"><g fill="#0a080a"><path d="M38 200V118q0-26 22-26t22 26v82z"/><circle cx="60" cy="62" r="20"/><path d="M38 56q2-24 22-24t22 22l14 4H38z" class="cap"/><path d="M78 106q16 4 20-14l-6-4q-4 12-14 10z"/><rect x="88" y="70" width="9" height="20" rx="4" transform="rotate(16 92 80)"/><path d="M42 112q-14 18-6 40l8-2q-6-18 6-32z"/></g></svg>
+  <div id="who"></div>
+  <div id="lyr"></div>
+  <div id="vs"></div>
+  <div id="judges"></div>
+  <button id="bSkip" type="button" hidden></button>
+</main>
+
+<main id="vResult" class="view" hidden>
+  <div id="sheet">
+    <div id="rWL"></div>
+    <div id="rVs"></div>
+    <div id="rRank"></div>
+    <div id="rScore"></div>
+    <div id="rLyr"></div>
+    <div id="rNew"></div>
+  </div>
+  <div class="rBtns"><button id="bAgain" type="button"></button><button id="bPost" type="button" aria-label="X"><svg viewBox="0 0 24 24"><path d="M17.8 2.5h3.3l-7.2 8.2 8.5 10.8h-6.6l-5.2-6.6-5.9 6.6H1.4l7.7-8.8L1 2.5h6.8l4.7 6.1zm-1.2 17.1h1.8L6.9 4.3H5z"/></svg></button></div>
+  <button id="bDex2" type="button"><span id="bDex2T"></span><b id="bDex2N"></b></button>
+</main>
+
+<section id="vDex" class="view" hidden>
+  <div id="dexHead"><h2 id="dexT"></h2><span id="dexN"></span></div>
+  <div id="dexTabs"></div>
+  <div id="dexPage"></div>
+  <button id="bDexClose" type="button"></button>
+</section>
+
+<section id="vHow" class="view" hidden>
+  <div id="howCard"><h2 id="howT"></h2><ol id="howList"></ol><p id="howNote"></p><p id="howCredit"></p><button id="bHowClose" type="button"></button></div>
+</section>
+
+<script>
+(function(){
+  var opt={passive:false};
+  ['gesturestart','gesturechange','gestureend'].forEach(function(n){document.addEventListener(n,function(e){e.preventDefault()},opt)});
+  document.addEventListener('touchmove',function(e){if(e.touches&&e.touches.length>1)e.preventDefault()},opt);
+  var last=0;document.addEventListener('touchend',function(e){var n=Date.now();if(n-last<300&&!(e.target.closest&&e.target.closest('button,a')))e.preventDefault();last=n},opt);
+  document.addEventListener('dblclick',function(e){e.preventDefault()},opt);
+  window.addEventListener('wheel',function(e){if(e.ctrlKey)e.preventDefault()},opt);
+  window.addEventListener('keydown',function(e){if((e.ctrlKey||e.metaKey)&&['+','-','=','0',';'].indexOf(e.key)>=0)e.preventDefault()});
+})();
+(function(){
+  var errs=[];
+  window.addEventListener('error',function(e){errs.push((e.message||'error')+' @'+(e.filename||'')+':'+(e.lineno||''))});
+  window.addEventListener('unhandledrejection',function(e){errs.push('reject: '+(e.reason&&e.reason.message||e.reason))});
+  setTimeout(function(){
+    if(window.__jsUp) return;
+    var d=document.createElement('div');d.id='boot-err';
+    d.textContent='起動できませんでした / failed to start\n'+(errs.join('\n')||'(no error captured)')+'\n'+navigator.userAgent;
+    document.body.appendChild(d);
+  },6000);
+})();
+</script>
+<script src="sfx.js?v=1"></script>
+<script src="rhyme.js?v=1"></script>
+<script src="data.js?v=1"></script>
+<script src="voice/v.js?v=1"></script>
+<script src="game.js?v=1"></script>
+<script src="support.js?v=1" data-ja="マイクのスポンジ" data-en="a mic windscreen"></script>
+</body>
+</html>
