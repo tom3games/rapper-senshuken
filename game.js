@@ -5,8 +5,9 @@
   const $ = (id) => document.getElementById(id)
   const KEY = 'rapper-senshuken-v1'
   const SITE = 'https://tom3games.com/play/rapper-senshuken/'
-  let save = { dex: {}, plays: 0, best: 0, lang: null, muted: false, rivalIdx: -1, beat: null }
+  let save = { dex: {}, plays: 0, best: 0, lang: null, muted: false, rivalIdx: -1, beat: null, beaten: {}, champ: 0 }
   try { save = Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')) } catch (e) {}
+  if (!save.beaten || typeof save.beaten !== 'object') save.beaten = {}
   const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)) } catch (e) {} }
   const q = new URLSearchParams(location.search)
   let lang = q.get('lang') || save.lang || (/^ja/i.test(navigator.language || 'ja') ? 'ja' : 'en')
@@ -18,13 +19,13 @@
   const SLOTS = ['A', 'B', 'C']
   const BEAT_VOL = 0.5
 
-  // ---- 時計（演出とタイマー）。dbg.pause / step / speed で止めたり早めたりできる。裏に回ったら止まる ----
+  // ---- 時計（演出とタイマー）。dbg.pause / step / speed で止めたり早めたりできる。裏に回ったら止まり、戻っても画面に触るまで（音が戻るまで）進めない ----
   let clk = 0, lastNow = performance.now(), paused = false, speed = 1
   const clock = () => clk
-  function tickClock() { const n = performance.now(), dt = Math.min(0.1, (n - lastNow) / 1000); lastNow = n; if (!paused && document.visibilityState === 'visible') clk += dt * speed }
+  function tickClock() { const n = performance.now(), dt = Math.min(0.1, (n - lastNow) / 1000); lastNow = n; if (!paused && document.visibilityState === 'visible' && !Snd.away) clk += dt * speed }
 
   // ---- 音 ----
-  Snd.def({ pen: ['snd/pen1.mp3', 'snd/pen2.mp3', 'snd/pen3.mp3'], roar: 'snd/roar.mp3', ooh: 'snd/ooh.mp3', applause: 'snd/applause.mp3', win: 'snd/win.mp3', lose: 'snd/lose.mp3', ok: 'snd/ok.mp3' })
+  Snd.def({ pen: ['snd/pen1.mp3', 'snd/pen2.mp3', 'snd/pen3.mp3'], roar: 'snd/roar.mp3', ooh: 'snd/ooh.mp3', applause: 'snd/applause.mp3', clapS: 'snd/clap_s.mp3', clapM: 'snd/clap_m.mp3', win: 'snd/win.mp3', lose: 'snd/lose.mp3', ok: 'snd/ok.mp3' })
   Snd.muted = !!save.muted
   const AB = {}, BUF = {}
   const fetchAB = (url) => AB[url] || (AB[url] = fetch(url).then(r => { if (!r.ok) throw new Error(url + ' ' + r.status); return r.arrayBuffer() }).catch(e => { delete AB[url]; throw e }))
@@ -61,7 +62,7 @@
 
   // ---- 画面の切り替え ----
   const views = ['vTitle', 'vMaker', 'vBattle', 'vStage', 'vResult', 'vDex', 'vHow']
-  function show(id) { for (const v of views) $(v).hidden = v !== id; S.view = id; $('corner').style.display = (id === 'vTitle' || id === 'vMaker' || id === 'vResult' || id === 'vDex' || id === 'vHow') ? '' : 'none' }
+  function show(id) { for (const v of views) $(v).hidden = v !== id; S.view = id; const st = $('stage').classList; st.toggle('live', id === 'vBattle' || id === 'vStage'); st.toggle('pick', id === 'vBattle'); $('corner').style.display = (id === 'vTitle' || id === 'vMaker' || id === 'vResult' || id === 'vDex' || id === 'vHow') ? '' : 'none' }
   const overlay = (id, on) => { $(id).hidden = !on }
 
   // ---- 文言 ----
@@ -74,7 +75,7 @@
     $('bLang').textContent = lang === 'ja' ? 'EN' : '日本語'
     $('tTitle').innerHTML = lang === 'ja' ? '<span>ラッパー</span>選手権' : '<span>RAPPER</span>SHOWDOWN'
     $('tSub').textContent = t.sub; $('bStartT').textContent = t.start; $('bHow').textContent = t.how; $('bDexT').textContent = t.dex
-    $('bAgain').textContent = t.again; $('bBeat2').textContent = t.mk.again; $('bDex2T').textContent = t.dex; $('dexT').textContent = t.dex; $('bDexClose').textContent = t.back
+    $('bAgain').textContent = t.again; $('rCheerT').textContent = t.cheer; $('bBeat2').textContent = t.mk.again; $('bDex2T').textContent = t.dex; $('dexT').textContent = t.dex; $('bDexClose').textContent = t.back
     $('howT').textContent = t.how; $('howList').innerHTML = t.howBody.map(s => '<li>' + s + '</li>').join(''); $('howNote').textContent = t.howNote; $('howCredit').textContent = t.credit; $('bHowClose').textContent = t.close
     $('odaiLbl').textContent = t.odai; $('loadT').textContent = t.loading; $('bSkip').textContent = t.skip
     $('bDexN').textContent = dexCount()[0] + '/' + dexCount()[1]; $('bDex2N').textContent = $('bDexN').textContent
@@ -82,18 +83,17 @@
     if (S.view === 'vResult' && S.lastResult) renderResult(S.lastResult)
   }
 
-  // タイトルの対戦表に相手の名前を並べる
+  // タイトルの対戦表に相手の名前を並べる。倒した相手には赤い×と取り消し線、4人とも倒したら真ん中が「優勝」
   function drawBracket() {
     const el = $('bracket'); el.querySelectorAll('.bk').forEach(n => n.remove())
-    const head = (c) => `<svg viewBox="0 0 34 46" aria-hidden="true"><path d="M5 46V36q0-10 12-10t12 10v10z" fill="#0a080a"/><circle cx="17" cy="16" r="9" fill="#0a080a"/><path d="M7 14q1-11 10-11t10 10l6 2H7z" fill="${c}"/></svg>`
-    const add = (txt, cls, css, c) => { const d = document.createElement('div'); d.className = 'bk' + (cls ? ' ' + cls : ''); d.innerHTML = (c ? head(c) : '') + '<span></span>'; d.lastChild.textContent = txt; Object.assign(d.style, css); el.appendChild(d) }
-    const names = D.RIVALS.map(r => lang === 'ja' ? r.name : r.en)
+    const head = (c, ko) => `<svg viewBox="0 0 34 46" aria-hidden="true"><path d="M5 46V36q0-10 12-10t12 10v10z" fill="#0a080a"/><circle cx="17" cy="16" r="9" fill="#0a080a"/><path d="M7 14q1-11 10-11t10 10l6 2H7z" fill="${c}"/>${ko ? '<path d="M5 6l24 34M29 6L5 40" fill="none" stroke="#d4493a" stroke-width="3.5" stroke-linecap="round"/>' : ''}</svg>`
+    const add = (txt, cls, css, c, ko) => { const d = document.createElement('div'); d.className = 'bk' + (cls ? ' ' + cls : '') + (ko ? ' ko' : ''); d.innerHTML = (c ? head(c, ko) : '') + '<span></span>'; d.lastChild.textContent = txt; Object.assign(d.style, css); el.appendChild(d) }
+    const names = D.RIVALS.map(r => lang === 'ja' ? r.name : r.en), C = D.RIVALS.map(r => r.color), ko = D.RIVALS.map(r => !!save.beaten[r.id])
     // 四隅に相手、真ん中の上に「お前」
-    const C = D.RIVALS.map(r => r.color)
-    add(names[0], '', { left: '0', top: '-12%' }, C[0]); add(names[1], '', { left: '0', top: '38%' }, C[1])
-    add(names[2], '', { right: '0', top: '-12%', textAlign: 'right' }, C[2]); add(names[3], '', { right: '0', top: '38%', textAlign: 'right' }, C[3])
-    add(lang === 'ja' ? 'お前' : 'YOU', 'me', { left: '50%', top: '-14%', transform: 'translateX(-50%)', textAlign: 'center' }, '#f2b33d')
-    add(T().round, '', { left: '50%', top: '74%', transform: 'translateX(-50%)', color: '#f2b33d', fontSize: '12px', letterSpacing: '.2em' })
+    add(names[0], '', { left: '0', top: '-12%' }, C[0], ko[0]); add(names[1], '', { left: '0', top: '38%' }, C[1], ko[1])
+    add(names[2], '', { right: '0', top: '-12%', textAlign: 'right' }, C[2], ko[2]); add(names[3], '', { right: '0', top: '38%', textAlign: 'right' }, C[3], ko[3])
+    add(lang === 'ja' ? 'お前' : 'YOU', 'me', { left: '50%', bottom: '72%', transform: 'translateX(-50%)', textAlign: 'center' }, '#f2b33d')
+    add(ko.every(Boolean) ? T().champ : T().round, 'rd', { left: '50%', top: '74%', transform: 'translateX(-50%)', color: '#f2b33d', fontSize: '12px', letterSpacing: '.2em' })
   }
 
   // ---- 図鑑（お題ごとに 3文字以上 合う言葉） ----
@@ -165,12 +165,21 @@
   // ---- ビートを作る（パッド6つ。タップした瞬間に鳴らし、4小節ぶんの叩いた時刻を記録する） ----
   // 音は事前にデコードした単発の AudioBuffer を直接鳴らす（遅延を最小に）。同時発音は 全体12・同じパッド3 まで（超えたら古い方を12msで消す）
   // 録音の時間は performance.now の秒で数える（検査では AudioContext を止めてあり currentTime が進まないため。案内音だけ音の時計で予約する）
-  const MK = { stage: 'idle', raw: [], q: [], useQ: true, p0: 0, rec0: 0, loop: null, loopP0: 0, voices: [], ticks: [], sounded: 0, bus: null, tickBus: null, taps: 0 }
+  const MK = { stage: 'idle', raw: [], q: [], useQ: true, p0: 0, rec0: 0, loop: null, loopP0: 0, voices: [], ticks: [], sounded: 0, bus: null, tickBus: null, taps: 0, evs: null, lastP: -1, flashed: 0, dub0: 0 }
   S.mk = MK
   const mkEv = () => MK.useQ ? BK.eventsQ(MK.q) : BK.eventsRaw(MK.raw)
+  // パッドの絵（線画。叩くと currentColor で黒くなる）
+  const PAD_ICON = {
+    kick: '<circle cx="32" cy="29" r="21"/><circle cx="32" cy="29" r="15" stroke-width="1.5" opacity=".5"/><circle class="f" cx="32" cy="29" r="5"/><path d="M15 43l-6 14M49 43l6 14"/><path class="a" d="M32 8V4M11 29H7M57 29h-4"/>',
+    snare: '<ellipse cx="32" cy="30" rx="23" ry="8"/><path d="M9 30v15c0 4.500 10.300 8 23 8s23-3.500 23-8V30"/><path d="M17 37l6 14M29 38.500l6 14M41 38l6 13" stroke-width="1.5" opacity=".6"/><path class="a" d="M8 6l24 20M56 6L38 22"/>',
+    hat: '<path d="M32 6v52M20 60l12-8 12 8"/><path class="f" d="M6 24q26-12 52 0q-26 5-52 0z"/><path d="M8 31q24 9 48 0"/><path class="a" d="M50 10l6-5M56 16l6-2"/>',
+    clap: '<g transform="rotate(-24 22 38)"><path d="M13 30q0-6 4.500-6t4.500 6v-9q0-5 4-5t4 5v24q0 11-9 11t-9-9zM22 21v9"/></g><g transform="rotate(24 42 38)"><path d="M51 30q0-6-4.500-6t-4.500 6v-9q0-5-4-5t-4 5v24q0 11 9 11t9-9zM42 21v9"/></g><path class="a" d="M32 9V3M23 10l-4-5M41 10l4-5"/>',
+    bass: '<rect x="12" y="5" width="40" height="54" rx="4"/><circle cx="32" cy="38" r="14"/><circle class="f" cx="32" cy="38" r="5"/><circle cx="32" cy="14" r="4"/><path class="a" d="M4 30q-3 8 0 16M60 30q3 8 0 16"/>',
+    perc: '<ellipse cx="19" cy="22" rx="14" ry="5"/><path d="M5 22l4 30q10 4 20 0l4-30"/><ellipse cx="47" cy="26" rx="11" ry="4"/><path d="M36 26l3 24q8 3 16 0l3-24"/><path d="M31 36h7"/><path class="a" d="M14 8l3 6M26 8l-3 6M47 13v6"/>',
+  }
   function initMaker() {
     $('mkDots').innerHTML = [0, 1, 2, 3].map(() => '<div class="g"><i></i><i></i><i></i><i></i></div>').join('')
-    $('mkPads').innerHTML = BK.PADS.map((p, i) => `<button type="button" class="mkpad" data-i="${i}"><span></span></button>`).join('')
+    $('mkPads').innerHTML = BK.PADS.map((p, i) => `<button type="button" class="mkpad" data-i="${i}"><svg viewBox="0 0 64 64" aria-hidden="true">${PAD_ICON[p.id]}</svg><span></span></button>`).join('')
     for (const el of $('mkPads').children) {
       el.addEventListener('pointerdown', (e) => {
         e.preventDefault()
@@ -179,6 +188,7 @@
         padHit(i)
         el.classList.add('hit'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('hit'), 90)
         if (MK.stage === 'rec' || MK.stage === 'count') recordTap(i, e)
+        else if (MK.stage === 'dub') recordDub(i, e)
       })
       el.addEventListener('contextmenu', (e) => e.preventDefault())
     }
@@ -225,6 +235,20 @@
     if (t < -BK.STEP / 2 || t >= BK.LOOP) return
     MK.raw.push({ pad: i, t }); MK.taps++
   }
+  // 重ね録り: 見直しのループを鳴らしたまま、ループの中の位置に足していく（1周ぶん）
+  function recordDub(i, e) {
+    const t = ((tapTime(e) - MK.loopP0) % BK.LOOP + BK.LOOP) % BK.LOOP
+    MK.raw.push({ pad: i, t }); MK.taps++
+  }
+  function mkDub() {
+    if (MK.stage !== 'review' || !MK.loop || MK.q.length < BK.MIN_HITS) return
+    Snd.init(); MK.stage = 'dub'; MK.dub0 = pnow(); drawMk(); ev('mk', 'dub')
+  }
+  function mkDubEnd() {
+    MK.q = BK.quantize(MK.raw); MK.stage = 'review'; $('mkStat').dataset.k = ''; drawMk(); mkLoopStart()
+    ev('mk', `dubbed:${MK.raw.length}:${MK.q.length}`)
+  }
+  function flashPad(i) { const el = $('mkPads').children[i]; if (!el) return; el.classList.add('hit'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('hit'), 90); MK.flashed++ }
   // メトロノームを拍ごとに（カウント4つ＋録音の16拍）。パッドと別の木のクリック（ハイハットだと金属っぽく紛らわしい 2026-12-04 本人）
   const TICK = 'snd/pad/tick.wav'
   function scheduleTicks() {
@@ -256,11 +280,11 @@
     const src = c.createBufferSource(), g = c.createGain(); src.buffer = buf; src.loop = true; src.loopStart = 0; src.loopEnd = buf.length / buf.sampleRate
     g.gain.value = BEAT_VOL; src.connect(g); g.connect(Snd.master)
     MK.loopP0 = pnow() + 0.05; src.start(c.currentTime + 0.05)
-    MK.loop = { src, g }
+    MK.loop = { src, g }; MK.evs = mkEv(); MK.lastP = -1
   }
   async function openMaker() {
     if (S.view === 'vMaker' || (S.phase && S.phase.k === 'starting')) return
-    Snd.init(); stopBeat(); Snd.loop('amb', null, 0, 0.3); $('crowd').classList.remove('hype')
+    Snd.init(); stopBeat(); Snd.loop('amb', null, 0, 0.3); crowdOff()
     show('vMaker'); S.phase = { k: 'maker' }
     mkReset()
     try { await Promise.all([...BK.PADS.map(p => getBuf(p.url)), getBuf(TICK)]) } catch (e) {}
@@ -295,21 +319,22 @@
   }
   $('mkRec').onclick = () => { if (MK.stage === 'review' && MK.q.length >= BK.MIN_HITS) mkGo(); else if (MK.stage === 'idle' || MK.stage === 'review') mkStart() }
   $('mkRedo').onclick = () => { if (MK.stage === 'review') mkStart() }
+  $('mkDub').onclick = mkDub
   $('mkFix').onclick = () => { if (MK.stage !== 'review') return; MK.useQ = !MK.useQ; drawMk(); mkLoopStart() }
   $('mkSkip').onclick = () => { S.beatSrc = 'omakase'; S.ownEv = null; S.beatInfo = null; mkReset(); startBattle() }
   $('mkLast').onclick = mkUseLast
   $('bBeat2').onclick = () => openMaker()
 
   function drawMk() {
-    const t = T().mk, st = MK.stage, review = st === 'review', n = MK.q.length, busy = st === 'count' || st === 'rec'
+    const t = T().mk, st = MK.stage, review = st === 'review', n = MK.q.length, busy = st === 'count' || st === 'rec' || st === 'dub'
     $('mkT').textContent = t.title
     $('mkHint').textContent = st === 'idle' ? t.hint : ''
-    BK.PADS.forEach((p, i) => { $('mkPads').children[i].firstChild.textContent = lang === 'ja' ? p.ja : p.en })
+    BK.PADS.forEach((p, i) => { $('mkPads').children[i].lastChild.textContent = lang === 'ja' ? p.ja : p.en })
     const thin = review && n < BK.MIN_HITS
     $('mkRec').hidden = busy; $('mkStat').hidden = !busy
     $('mkRec').textContent = review ? (thin ? t.redo : t.go) : t.rec
     $('mkSub').hidden = !review || thin
-    $('mkRedo').textContent = t.redo
+    $('mkRedo').textContent = t.redo; $('mkDub').textContent = t.dub
     $('mkFix').innerHTML = `${t.fix}<b>${MK.useQ ? t.on : t.off}</b>`
     $('mkSkip').textContent = t.skip
     $('mkLast').hidden = !(save.beat && Array.isArray(save.beat.raw) && save.beat.raw.length)
@@ -331,6 +356,7 @@
   function tickMaker() {
     const c = Snd.ctx, st = MK.stage; if (!c) return
     if ((st === 'count' || st === 'rec') && (Snd.away || c.state === 'closed')) { mkAbort(); return }
+    if (st === 'dub' && (Snd.away || c.state === 'closed')) { mkDubEnd(); return }
     const now = pnow(), t = T().mk
     if (st === 'count') {
       const left = Math.max(0, Math.ceil((MK.rec0 - now) / BK.BEAT))
@@ -344,9 +370,17 @@
       $('mkTime').innerHTML = left.toFixed(1) + '<small>s</small>'
       mkDots(Math.min(15, Math.floor(p / BK.BEAT)), true)
       if (p >= BK.LOOP + 0.05) { $('mkStat').dataset.k = ''; mkFinish() }
-    } else if (st === 'review' && MK.loop) {
-      const p = ((now - MK.loopP0) % BK.LOOP + BK.LOOP) % BK.LOOP
-      mkDots(now >= MK.loopP0 ? Math.floor(p / BK.BEAT) : -1, false)
+    } else if ((st === 'review' || st === 'dub') && MK.loop) {
+      const p = ((now - MK.loopP0) % BK.LOOP + BK.LOOP) % BK.LOOP, on = now >= MK.loopP0
+      mkDots(on ? Math.floor(p / BK.BEAT) : -1, false)
+      // 鳴っている音のパッドを光らせる（録ったビートが目で見える）
+      if (on && MK.evs) { const a = MK.lastP; if (a >= 0) for (const e of MK.evs) { if (a <= p ? (e.t > a && e.t <= p) : (e.t > a || e.t <= p)) flashPad(e.pad) } MK.lastP = p }
+      if (st === 'dub') {
+        const d = now - MK.dub0
+        if ($('mkStat').dataset.k !== 'rec') { $('mkStat').dataset.k = 'rec'; $('mkStat').innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/></svg>${t.recNow}` }
+        $('mkTime').innerHTML = Math.max(0, BK.LOOP - d).toFixed(1) + '<small>s</small>'
+        if (d >= BK.LOOP) mkDubEnd()
+      }
     }
   }
 
@@ -398,8 +432,11 @@
 
   // ---- 対戦の流れ ----
   function pickRival() {
-    let i = Math.floor(Math.random() * D.RIVALS.length)
-    if (i === save.rivalIdx) i = (i + 1 + Math.floor(Math.random() * (D.RIVALS.length - 1))) % D.RIVALS.length
+    // まだ倒していない相手から選ぶ（4人倒したら全員から）。同じ相手が続かないようにする
+    const all = D.RIVALS.map((_, k) => k), left = all.filter(k => !save.beaten[D.RIVALS[k].id])
+    let pool = left.length ? left : all
+    if (pool.length > 1) pool = pool.filter(k => k !== save.rivalIdx)
+    let i = pool[Math.floor(Math.random() * pool.length)]
     if (q.get('rival')) i = Math.max(0, D.RIVALS.findIndex(r => r.id === q.get('rival')))
     save.rivalIdx = i; store()
     const rv = D.RIVALS[i], li = q.get('line') != null ? +q.get('line') : Math.floor(Math.random() * rv.lines.length)
@@ -417,9 +454,9 @@
     S.bars = [0, 1, 2, 3].map(() => ({ A: null, B: null, C: null, sc: null })); S.bar = 0; S.slot = 0; S.used = new Set(); S.results = []; S.song = null; S.events = []
     // 相手の声とビートを先に読む
     const pre = [S.beatSrc === 'own' ? Promise.all(BK.PADS.map(p => getBuf(p.url))) : getBuf('snd/beat.mp3'), ...S.line.map(p => getBuf(vurl(p.id)))]
-    show('vStage'); $('bSkip').hidden = true; $('judges').classList.remove('on')
+    drawRival(rv); show('vStage'); $('bSkip').hidden = true; $('vu').hidden = true; $('lyr').classList.remove('dim'); crowdOff(); stageSide('R'); mcPose('idle', 'rap'); setTug(0)
     $('who').innerHTML = `${lang === 'ja' ? rv.name : rv.en}<small>${lang === 'ja' ? rv.intro : rv.introEn}</small>`
-    $('lyr').innerHTML = ''; $('lyr').classList.add('big'); setMC(rv.color, false)
+    $('lyr').innerHTML = ''; $('lyr').classList.add('big')
     $('vs').innerHTML = `${T().vs}<small>${lang === 'ja' ? rv.name : rv.en}</small>`; $('vs').classList.remove('on'); void $('vs').offsetWidth; $('vs').classList.add('on')
     try { await Promise.all(pre) } catch (e) {}
     const ac = await startBeat().catch(() => null)
@@ -456,7 +493,7 @@
   }
 
   function beginPicks() {
-    show('vBattle')
+    show('vBattle'); stageSide(''); mcPose('idle', 'idle')
     setBeatMuffle(true)
     const t = T(), rv = S.rival
     $('rvDot').style.background = rv.color; $('rvName').textContent = lang === 'ja' ? rv.name : rv.en
@@ -465,7 +502,7 @@
     $('odaiR').textContent = lang === 'ja' ? S.target.r : (D.C.find(c => c.t === S.target.t) || {}).en || ''
     $('odaiV').innerHTML = R.vowels(S.target.r).map(v => `<i>${v}</i>`).join('')
     $('steps').innerHTML = '<i></i>'.repeat(16)
-    renderBook(); nextSlot()
+    renderBook(); layoutPick(); nextSlot()
   }
 
   function nextSlot() {
@@ -482,7 +519,7 @@
   function spawnWords(list) {
     const fl = $('flow'); fl.querySelectorAll('.w').forEach(n => n.remove())
     const W = fl.clientWidth, H = fl.clientHeight
-    const lanes = Math.max(4, Math.min(8, Math.floor(H / 48)))
+    const lanes = Math.max(4, Math.min(8, Math.floor(H / 45)))
     const laneH = H / lanes
     S.words = list.map((w, i) => {
       const el = document.createElement('div'); el.className = 'w'
@@ -497,7 +534,7 @@
     perLane.forEach((arr, li) => {
       const dir = li % 2 ? 1 : -1, sp = (34 + Math.random() * 30) * (W / 390)
       const off = Math.random() * span
-      arr.forEach((o, j) => { o.dir = dir; o.sp = sp; o.x0 = off + j * span / arr.length; o.y = li * laneH + (laneH - 44) / 2 + (Math.random() * 8 - 4); o.rot = (Math.random() * 6 - 3).toFixed(1) })
+      arr.forEach((o, j) => { o.dir = dir; o.sp = sp; o.x0 = off + j * span / arr.length; o.y = li * laneH + (laneH - 44) / 2 + (Math.random() * 2 - 1) * Math.min(4, Math.max(0, (laneH - 44) / 2)); o.rot = (Math.random() * 6 - 3).toFixed(1) })
     })
     S.flowW = W; S.span = span
     S.words.forEach(o => { o.wd = o.el.offsetWidth })
@@ -556,17 +593,119 @@
   }
   function scoreBar(i) {
     const sc = scoreOf(S.bars[i], i, S.target); S.bars[i].sc = sc
-    const t = T(), pop = $('pop')
-    if (sc.parrot) pop.innerHTML = `${t.parrot}<small>${t.boo}</small>`
-    else if (sc.L >= 2) pop.innerHTML = `${t.rhyme(sc.L)}<small>+${sc.total}${i === 3 ? '  ' + t.punch : ''}</small>`
-    else pop.innerHTML = `<small>+${sc.total}</small>`
-    pop.classList.remove('on'); void pop.offsetWidth; pop.classList.add('on')
-    if (sc.L >= 4) { Snd.play('roar', { vol: 0.7 }); crowd(2) } else if (sc.L === 3) { Snd.play('roar', { vol: 0.4, rate: 1.05 }); crowd(1) } else if (sc.L <= 1) Snd.play('ooh', { vol: 0.45 })
+    // 画面の真ん中に文字は出さない（韻の文字数は帳のハンコに残る）。客の反応は小節の点の量で決まる（手の数・跳ねる高さ・歓声の録音）。沸いたら相手がのけぞる
+    const lv = barLv(sc, i)
+    cheer(lv, 1.5); setTug(S.bars.reduce((a, b) => a + (b.sc ? b.sc.total : 0), 0))
+    if (lv >= 0.45) { $('mcR').classList.add('hit'); mcHitT = clock() + 0.5 }
     ev('bar', `${i}:L${sc.L}:${sc.total}`)
     renderBook()
   }
+
+  // ---- 舞台: 戦う2人・客・ライト ----
+  const BODY = '#3b2f35'
+  const MC_LOOK = {
+    me: { hat: '<path d="M45 43Q46 24 63 24Q80 24 81 40L98 44Q98 48 81 47H45Z" fill="var(--c)"/>', wear: '<path d="M51 74q10 13 21 0" fill="none" stroke="var(--c)" stroke-width="2.5"/>' },
+    nuka: { torso: 'M35 132Q29 100 40 80Q50 68 61 68Q74 68 84 80Q93 100 87 132Z', hat: '<path d="M45 37h35v7H45z" fill="var(--c)"/><path d="M46 38l-10-6 3 8-5 7 11-3z" fill="var(--c)"/>', wear: '<path d="M45 98H80L83 152H42Z" fill="var(--c)"/><path d="M45 98L52 72M80 98L72 72" stroke="var(--c)" stroke-width="3" fill="none"/>' },
+    nenkin: { lean: 9, cane: 1, torso: 'M42 130Q39 104 45 84Q52 70 62 70Q72 70 78 82Q83 104 80 130Z', hat: '<path d="M44 41Q47 26 64 27Q79 28 82 40L94 44L82 46H44Z" fill="var(--c)"/>', wear: '<path d="M62 74V128" stroke="var(--c)" stroke-width="2.5"/>' },
+    kakaricho: { torso: 'M42 130Q39 100 45 80Q52 67 61 67Q71 67 78 80Q83 100 80 130Z', hat: '<path d="M45 45Q43 26 62 26Q81 26 80 43Q69 33 58 38Q50 40 45 45Z" fill="#17120f"/><path d="M66 44h11v7H66z" fill="none" stroke="var(--c)" stroke-width="2"/>', wear: '<path d="M53 70L61 94L69 70Z" fill="#d8d2c6"/><path d="M59 75h4l2 22-4 7-4-7z" fill="var(--c)"/>' },
+    hanko: { hat: '<path d="M44 47L41 30l9 6 2-13 8 10 6-12 5 13 9-6-3 14 4 11Q70 33 44 47Z" fill="var(--c)"/>', wear: '<path d="M52 66h18v8H52z" fill="#17120f"/><circle cx="64" cy="86" r="2.600" fill="var(--c)"/><circle cx="64" cy="100" r="2.600" fill="var(--c)"/><circle cx="64" cy="114" r="2.600" fill="var(--c)"/>' },
+  }
+  // 右向きの立ち姿。腕2本（.am マイクの腕 / .af 空いた腕）と頭（.hd）は CSS で動かす
+  function mcSVG(kind) {
+    const L = MC_LOOK[kind] || MC_LOOK.me
+    const cane = L.cane ? '<path d="M47 128L41 196M47 128q-6-7-11 0" stroke="#9a8a72" stroke-width="4" fill="none" stroke-linecap="round"/>' : ''
+    return `<g class="bd"><g${L.lean ? ` transform="rotate(${L.lean} 60 196)"` : ''}>` +
+      `<path d="M43 126L39 192H57L60 150L64 192H82L79 126Z" fill="#2c2329"/><path d="M37 190h21l7 8H37zM62 190h21l7 8H62z" fill="#17120f"/>` +
+      `<path d="${L.torso || 'M40 130Q35 100 42 80Q50 66 61 66Q73 66 80 80Q86 100 81 130Z'}" fill="${BODY}"/>${L.wear || ''}` +
+      `<g class="af"><path d="M48 88L45 110L47 130" fill="none" stroke="${BODY}" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>${cane}</g>` +
+      `<g class="hd"><circle cx="62" cy="46" r="17" fill="${BODY}"/>${L.hat || ''}</g>` +
+      `<g class="am"><path d="M72 86L88 108L88 74" fill="none" stroke="${BODY}" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><path d="M88 76L83 60" stroke="#8d8790" stroke-width="5" stroke-linecap="round"/><circle cx="82" cy="56" r="7" fill="#e9e4d8"/></g>` +
+      `</g></g>`
+  }
+  function drawRival(rv) { const el = $('mcR'); el.innerHTML = mcSVG(rv.id); el.style.setProperty('--c', rv.color); $('stage').style.setProperty('--rvc', rv.color); document.documentElement.style.setProperty('--rvc', rv.color); $('vuR').style.setProperty('--c', rv.color) }
+  const POSES = ['rap', 'win', 'lose', 'hit']
+  function mcPose(l, r) { [['mcL', l], ['mcR', r]].forEach(([id, p]) => { const c = $(id).classList; POSES.forEach(k => c.toggle(k, k === p)) }) }
+  function stageSide(side) { const c = $('stage').classList; c.toggle('onL', side === 'L'); c.toggle('onR', side === 'R') }
+  let mcHitT = 0
+  // 言葉を選ぶ画面: 帳の上に、客と2人が入る帯を空ける。言葉のレーンが5本取れる高さを先に確保し、残りを帯に回す
+  function layoutPick() {
+    const H = innerHeight, bt = $('book').getBoundingClientRect().top, avail = bt - $('top').getBoundingClientRect().bottom
+    const band = Math.round(Math.max(64, Math.min(0.165 * H, 150, avail - 5 * 45 - 2)))
+    const st = $('stage').style; st.setProperty('--bk', Math.round(H - bt) + 'px'); st.setProperty('--pmh', (band - 26) + 'px')
+    $('flow').style.marginBottom = band + 'px'; S.pickH = H
+  }
+  // 客: 奥から3列。奥ほど明るく、頭の上の縁に逆光。1人ずつ腕を持ち、上げる人数を歓声の量で変える
+  const CROWD = { n: 0, order: [], up: 0, lv: 0, kick: 0 }
+  function buildCrowd() {
+    let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+    const rows = [{ y: 56, r: 12.5, gap: 33, fill: '#2b2127', rim: 0.34 }, { y: 73, r: 15, gap: 39, fill: '#1c1519', rim: 0.27 }, { y: 92, r: 18, gap: 45, fill: '#0c090b', rim: 0.22 }]
+    const f = (v) => v.toFixed(1)
+    let h = ''
+    rows.forEach((R, ri) => {
+      for (let x = -440 + (ri % 2) * R.gap / 2; x <= 440; x += R.gap) {
+        const r = R.r + (rnd() * 3 - 1.5), px = x + (rnd() * 8 - 4), py = R.y + (rnd() * 7 - 3.5), side = rnd() < 0.5 ? -1 : 1, aw = r * 0.52, al = r * 2.5, ang = 180 + side * (rnd() * 16 - 3), sx = side * r * 0.95, sy = r * 0.9
+        const rim = `stroke="rgba(255,214,140,${R.rim})"`
+        h += `<g transform="translate(${f(px)} ${f(py)})"><g class="p" style="transition-delay:${Math.round(rnd() * 70)}ms">` +
+          `<g class="arm" style="transform-origin:${f(sx)}px ${f(sy)}px;--a:${f(ang)}deg"><rect x="${f(sx - aw / 2)}" y="${f(sy)}" width="${f(aw)}" height="${f(al)}" rx="${f(aw / 2)}" fill="${R.fill}" ${rim} stroke-width="1"/><circle cx="${f(sx)}" cy="${f(sy + al)}" r="${f(aw * 0.8)}" fill="${R.fill}" ${rim} stroke-width="1"/></g>` +
+          `<ellipse cx="0" cy="${f(r * 1.5)}" rx="${f(r * 1.55)}" ry="${f(r * 0.95)}" fill="${R.fill}"/><circle r="${f(r)}" fill="${R.fill}"/>` +
+          `<path d="M${f(-r * 0.8)} ${f(-r * 0.6)}A${f(r)} ${f(r)} 0 0 1 ${f(r * 0.8)} ${f(-r * 0.6)}" fill="none" ${rim} stroke-width="1.6" stroke-linecap="round"/></g></g>`
+      }
+      if (ri === 2) h += '<rect x="-470" y="106" width="940" height="40" fill="#0c090b"/>'
+    })
+    $('crowd').innerHTML = `<svg aria-hidden="true">${h}</svg>`
+    const ps = [...$('crowd').querySelectorAll('.p')]; CROWD.n = ps.length
+    CROWD.order = ps.map((el) => [rnd(), el]).sort((a, b) => a[0] - b[0]).map(x => x[1])
+  }
+  function setHands(lv) {
+    const k = Math.round(Math.max(0, Math.min(1, lv)) * CROWD.n); if (k === CROWD.up) return
+    CROWD.order.forEach((el, i) => el.classList.toggle('up', i < k)); CROWD.up = k
+  }
   let crowdT = 0
-  function crowd(lv) { const c = $('crowd'); c.classList.toggle('hype', lv >= 2); c.classList.add('jump'); crowdT = clock() + (lv >= 2 ? 0.9 : 0.3) }
+  // lv 0〜1 の歓声。hold 秒のあいだ手を上げ、拍で跳ねる。大きい時は会場が揺れる
+  function crowd(lv, hold = 0.9) {
+    CROWD.lv = lv; crowdT = clock() + hold; CROWD.kick = clock() + 0.16
+    setHands(lv); $('crowd').style.setProperty('--j', (3 + 11 * lv).toFixed(1)); $('crowd').classList.add('jump')
+    if (lv >= 0.7) { const st = $('stage').classList; st.remove('quake'); void $('stage').offsetWidth; st.add('quake') }
+  }
+  function crowdOff() { CROWD.lv = 0; crowdT = 0; setHands(0); $('crowd').classList.remove('jump'); $('crowd').style.setProperty('--j', '3') }
+  // 拍に合わせて客と2人が揺れる（対戦中ずっと）。歓声の間は高く跳ねる
+  function tickStage() {
+    const live = S.beat && ['rival', 'pick', 'gap', 'bar', 'wait', 'songWait', 'song', 'cheer'].includes(S.phase.k)
+    if (!live) return
+    const ph = ((barNow() * 4) % 1 + 1) % 1, on = ph < 0.16, now = clock()
+    if (now > crowdT && CROWD.lv) { CROWD.lv = 0; setHands(0); $('crowd').style.setProperty('--j', '3') }
+    $('crowd').classList.toggle('jump', on || now < CROWD.kick)
+    $('mcL').classList.toggle('bt', on); $('mcR').classList.toggle('bt', on)
+    if (mcHitT && now > mcHitT) { mcHitT = 0; $('mcR').classList.remove('hit') }
+    if ((S.phase.k === 'pick' || S.phase.k === 'gap') && innerHeight !== S.pickH) layoutPick()
+  }
+  // 録音の歓声を、量に合わせた音量と長さで鳴らす（出だしと終わりをなだらかにするだけ。合成はしない）
+  function fx(name, vol, dur) {
+    Snd.played[name] = (Snd.played[name] || 0) + 1
+    const c = Snd.ctx; if (!c || Snd.away) return
+    const buf = Snd.bufs[Snd.files[name][0]]; if (!buf || buf === 'loading') { Snd.load(); return }
+    const s = c.createBufferSource(), g = c.createGain(), t = c.currentTime, d = Math.min(dur, buf.duration)
+    s.buffer = buf; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.06)
+    g.gain.setValueAtTime(vol, t + Math.max(0.1, d - 0.6)); g.gain.linearRampToValueAtTime(0.0001, t + d)
+    s.connect(g); g.connect(Snd.sfxBus); s.start(t); s.stop(t + d + 0.05)
+  }
+  const CHEER_FULL = 1800   // 歓声が振り切れる点（伝説級の線）
+  const barLv = (sc, i) => !sc || sc.parrot ? 0 : Math.min(1, sc.total / (i === 3 ? 760 : 460))
+  function cheer(lv, dur = 2) {
+    crowd(lv, dur)
+    if (lv >= 0.72) { fx('roar', 0.3 + 0.45 * lv, dur + 0.9); fx('applause', 0.32 * lv, dur + 0.9) }
+    else if (lv >= 0.45) { fx('roar', 0.1 + 0.3 * lv, dur + 0.4); fx('clapM', 0.5, dur + 0.4) }
+    else if (lv >= 0.2) fx('clapM', 0.2 + 0.6 * lv, dur)
+    else if (lv > 0.03) fx('clapS', 0.55, Math.max(dur, 2.4))
+    else fx('ooh', 0.4, 2.2)
+    S.lastCheer = +lv.toFixed(3)
+  }
+  // 綱引きのメーター: 自分の歓声 ÷（自分＋相手）。真ん中を越えたら勝っている
+  function setTug(total) { const rs = S.rival ? S.rival.score : 1; $('tugMe').style.width = (total / (total + rs) * 100).toFixed(1) + '%'; S.tug = total / (total + rs) }
+  // 歓声のメーター（12目盛り）
+  const VU_N = 12
+  function vuReset() { for (const id of ['vuL', 'vuR']) { $(id).innerHTML = '<i></i>'.repeat(VU_N); $(id).dataset.n = '0' } }
+  function vuSet(side, n, peak) { const el = $('vu' + side); if (+el.dataset.n === n && !peak) return; el.dataset.n = n; [...el.children].forEach((c, i) => { c.classList.toggle('on', i < n); c.classList.toggle('pk', !!peak && i === n - 1) }) }
 
   function renderBook() {
     const t = T()
@@ -603,7 +742,7 @@
   }
   async function startSong() {
     S.phase = { k: 'songWait' }
-    show('vStage'); $('vs').classList.remove('on'); $('judges').classList.remove('on'); $('judges').innerHTML = ''
+    show('vStage'); $('vs').classList.remove('on'); $('vu').hidden = true; $('lyr').classList.remove('dim')
     $('who').innerHTML = `${T().song}<small>${lang === 'ja' ? S.rival.name : S.rival.en} ${T().vs} ${lang === 'ja' ? 'お前' : 'YOU'}</small>`
     $('lyr').classList.remove('big'); drawKaraoke(karaokeRows())
     $('bSkip').hidden = false
@@ -628,7 +767,7 @@
 
   function tickSong() {
     const P = S.phase, nb = barNow() - P.n0
-    if (nb < 0.9) setMC(S.rival.color, false); else setMC('#f2b33d', true)
+    if (nb < 0.95) { stageSide('R'); mcPose('idle', 'rap') } else if (nb < 5) { stageSide('L'); mcPose('rap', 'idle') } else { stageSide(''); mcPose('idle', 'idle') }
     // カラオケ: 今歌っている言葉を光らせる
     const rows = $('lyr').children
     S.krows.forEach((r, ri) => {
@@ -638,51 +777,65 @@
       row.classList.toggle('done', inBar >= 1)
       r.parts.forEach((p, k) => { const on = inBar >= 0 && inBar * 16 >= lay.pos[k] - 0.2; row.children[k].classList.toggle('on', on) })
       // 締めの言葉を歌い終えたら客が反応する
-      if (r.cls !== 'rv' && inBar >= 1 && !P.reacted[ri]) { P.reacted[ri] = 1; const L = r.sc ? r.sc.L : 0; if (L >= 4) { Snd.play('roar', { vol: 0.55 }); crowd(2) } else if (L === 3) { Snd.play('roar', { vol: 0.3 }); crowd(1) } else if (L <= 1) Snd.play('ooh', { vol: 0.3 }) }
+      if (inBar >= 1 && !P.reacted[ri]) { P.reacted[ri] = 1; cheer(r.cls === 'rv' ? Math.min(1, S.rival.score / CHEER_FULL) : barLv(r.sc, r.bar - 1), 1.9) }
     })
-    // 拍で客が揺れる
-    if (clock() > crowdT) { const ph = (barNow() * 4) % 1; $('crowd').classList.toggle('jump', ph < 0.12); if (ph >= 0.12) $('crowd').classList.remove('hype') }
     if (clock() >= P.end) judge()
   }
 
-  let mcKey = ''
-  function setMC(c, me) { const k = c + me; if (k === mcKey) return; mcKey = k; const el = $('mc'); el.style.setProperty('--mcc', c); el.classList.toggle('me', me) }
-
-  // ---- 判定と結果 ----
+  // ---- 勝ち負け: 審査員はいない。客の歓声の量で決まる ----
+  // 歓声の量は点と同じ物差し（自分=合計点・相手=持ち点）なので、歓声が大きい方 = total >= rv.score（前の審査員3人の2票以上と同じ基準）
+  // 相手・自分・勝った方の順に1小節ずつ客が沸く。ビートは鳴らしたまま。画面を押すと結果へ飛ぶ
   function judge() {
-    const total = S.bars.reduce((s, b) => s + (b.sc ? b.sc.total : 0), 0)
-    const rv = S.rival, th = [0.85, 1, 1.15].map(f => rv.score * f)
-    const votes = th.map(x => total >= x ? 1 : 0)
-    const won = votes.reduce((a, b) => a + b, 0) >= 2
-    S.phase = { k: 'judge', until: clock() + 2.4, won, total, votes }
-    $('bSkip').hidden = true
-    $('judges').innerHTML = votes.map(v => `<div class="jd"><svg viewBox="0 0 60 90"><circle cx="30" cy="20" r="12" fill="#0a080a"/><path d="M10 90V50q0-14 20-14t20 14v40z" fill="#0a080a"/><g class="flag"><path d="M30 70V8" stroke="#ddd" stroke-width="2"/><path d="M30 8h24v16H30z" fill="${v ? '#f2b33d' : rv.color}"/></g></svg></div>`).join('')
-    $('judges').classList.add('on')
-    ;[...$('judges').children].forEach((el, i) => setTimeout(() => el.classList.add('up'), 400 + i * 350))
-    setBeatMuffle(true, 1.2)
-    ev('judge', `${total}:${votes.join('')}`)
+    const total = S.bars.reduce((s, b) => s + (b.sc ? b.sc.total : 0), 0), rv = S.rival
+    const won = total >= rv.score
+    const lvMe = Math.min(1, total / CHEER_FULL), lvRv = Math.min(1, rv.score / CHEER_FULL)
+    // メーターの目盛りは勝ち負けと食い違わないようにする（勝ちなら相手より1つ以上高く、負けなら1つ以上低く）
+    const segRv = Math.max(1, Math.round(lvRv * VU_N)), segMe = won ? Math.min(VU_N, Math.max(Math.round(lvMe * VU_N), segRv + 1)) : Math.max(0, Math.min(Math.round(lvMe * VU_N), segRv - 1))
+    S.phase = { k: 'cheer', t0: clock(), seg: -1, won, total, lvMe, lvRv, segMe, segRv }
+    $('bSkip').hidden = true; $('lyr').classList.add('dim'); vuReset(); $('vu').hidden = false
+    ev('cheer', `${total}:${rv.score}:${segMe}-${segRv}`)
   }
+  function tickCheer() {
+    const P = S.phase, t = clock() - P.t0, seg = t < BAR ? 0 : t < BAR * 2 ? 1 : 2
+    if (seg !== P.seg) {
+      P.seg = seg
+      if (seg === 0) { stageSide('R'); mcPose('idle', 'win'); cheer(P.lvRv, BAR - 0.4) }
+      else if (seg === 1) { stageSide('L'); mcPose('win', 'idle'); cheer(P.lvMe, BAR - 0.4) }
+      else { stageSide(P.won ? 'L' : 'R'); mcPose(P.won ? 'win' : 'lose', P.won ? 'lose' : 'win'); cheer(P.won ? 1 : Math.max(0.6, P.lvRv), 2.2) }
+    }
+    // 目盛りは左右とも同じ速さで上がる。相手の頂点には印が残り、自分がそこを越えるかが見どころ
+    if (seg === 0) { const n = Math.min(P.segRv, Math.floor(t / 0.15)); vuSet('R', n, n === P.segRv) }
+    else if (seg === 1) { const n = Math.min(P.segMe, Math.floor((t - BAR) / 0.15)); vuSet('R', P.segRv, true); vuSet('L', n, n === P.segMe && n > 0) }
+    if (t >= BAR * 2 + 2) finish()
+  }
+  $('vStage').addEventListener('pointerdown', () => { if (S.phase.k === 'cheer' && clock() - S.phase.t0 > 0.5) { vuSet('R', S.phase.segRv, true); vuSet('L', S.phase.segMe, S.phase.segMe > 0); finish() } })
   function finish() {
     const P = S.phase
     const rank = [...D.RANKS].reverse().find(r => P.total >= r[0])
     // 図鑑に足す
     const fresh = []
     S.bars.forEach(b => { const C = b.C; if (!C || C.fill) return; const L = R.tail(C.w.r, S.target.r); const k = S.target.t + '|' + C.w.id; if (L >= 3 && C.w.t !== S.target.t && !save.dex[k]) { save.dex[k] = Math.min(5, L); fresh.push(C.w) } })
+    // 自己ベスト（2回目から）・倒した相手・4人とも倒した時の優勝（最初の1回だけ印を出す）
+    const newBest = save.plays > 0 && P.total > save.best
+    let champ = false
+    if (P.won) { save.beaten[S.rival.id] = 1; if (!save.champ && D.RIVALS.every(r => save.beaten[r.id])) { save.champ = 1; champ = true } }
     save.plays++; save.best = Math.max(save.best, P.total); store()
     S.first = false
-    const res = { total: P.total, won: P.won, votes: P.votes, rank, rival: S.rival, bars: S.bars, target: S.target, fresh, beat: S.beatSrc === 'own' ? S.beatInfo : null }
+    const res = { total: P.total, won: P.won, cheer: { me: P.lvMe, rv: P.lvRv, segMe: P.segMe, segRv: P.segRv }, newBest, champ, rank, rival: S.rival, bars: S.bars, target: S.target, fresh, beat: S.beatSrc === 'own' ? S.beatInfo : null }
     S.lastResult = res
-    Snd.play(P.won ? 'win' : 'lose', { vol: 0.6, jitter: 0 }); if (P.won) Snd.play('applause', { vol: 0.5, jitter: 0, delay: 0.3 })
+    Snd.play(P.won ? 'win' : 'lose', { vol: 0.6, jitter: 0 })
+    setBeatMuffle(true, 0.8); stageSide(''); mcPose('idle', 'idle'); drawBracket()
     renderResult(res); show('vResult')
     S.phase = { k: 'result' }
     ev('result', `${P.total}:${rank[1]}:${P.won ? 'W' : 'L'}`)
   }
   function renderResult(res) {
     const t = T(), rvn = lang === 'ja' ? res.rival.name : res.rival.en
-    $('rWL').textContent = res.won ? t.win : t.lose; $('rWL').className = res.won ? '' : 'lose'
-    $('rVs').textContent = `${t.round}  ${rvn} ${t.vs} ${lang === 'ja' ? 'お前' : 'YOU'}  ${res.votes.reduce((a, b) => a + b, 0)}-${3 - res.votes.reduce((a, b) => a + b, 0)}`
+    $('rWL').textContent = res.champ ? t.champ : res.won ? t.win : t.lose; $('rWL').className = res.won ? '' : 'lose'
+    $('rVs').textContent = `${t.round}  ${rvn} ${t.vs} ${lang === 'ja' ? 'お前' : 'YOU'}`
+    $('rcMe').style.width = Math.round(res.cheer.segMe / VU_N * 100) + '%'; $('rcRv').style.width = Math.round(res.cheer.segRv / VU_N * 100) + '%'; $('rCheer').style.setProperty('--rvc', res.rival.color)
     $('rRank').innerHTML = lang === 'ja' ? `${res.rank[1]}<small>ラッパー</small>` : `${res.rank[2]}<small>Rapper</small>`
-    $('rScore').innerHTML = `<b>${res.total}</b>${t.score}`
+    $('rScore').innerHTML = `<b>${res.total}</b>${t.score}${res.newBest ? `<span class="nb">${t.best}</span>` : ''}`
     $('rLyr').innerHTML = res.bars.map(b => `<div>${SLOTS.slice(0, 2).map(k => disp(b[k].w)).join(' ')} <em>${disp(b.C.w)}</em></div>`).join('')
     $('rBeat').hidden = !res.beat; $('rBeat').textContent = res.beat ? BK.line(res.beat, lang) : ''
     $('rNew').textContent = res.fresh.length ? `${t.dex} +${res.fresh.length}  ${res.fresh.map(w => lang === 'ja' ? w.t : R.romaji(w.r)).join(' / ')}` : ''
@@ -721,7 +874,7 @@
     } catch (e) { if (e && e.name === 'AbortError') return }
     window.open('https://x.com/intent/post?text=' + encodeURIComponent(text) + '&url=' + encodeURIComponent(SITE), '_blank', 'noopener')
   }
-  $('bAgain').onclick = () => { $('crowd').classList.remove('hype'); startBattle() }
+  $('bAgain').onclick = () => { startBattle() }
   $('bStart').onclick = () => openMaker()
 
   // ---- 自動で遊ぶ（検査用）: best=一番合う言葉を1秒で / human=2〜4秒で7割は良い方 / random / none ----
@@ -759,8 +912,8 @@
       if (clock() >= P.until) { if (S.bar < 3) { S.bar++; S.slot = 0; nextSlot() } else startSong() }
     } else if (P.k === 'maker') tickMaker()
     else if (P.k === 'song') tickSong()
-    else if (P.k === 'judge') { if (clock() >= P.until) finish() }
-    if (P.k !== 'song' && clock() > crowdT) { $('crowd').classList.remove('jump') }
+    else if (P.k === 'cheer') tickCheer()
+    tickStage()
     requestAnimationFrame(frame)
   }
 
@@ -768,7 +921,7 @@
   async function boot() {
     const bars = [...$('lvl').children]
     let done = 0
-    const need = ['snd/beat.mp3', 'snd/crowd.mp3', 'snd/pen1.mp3', 'snd/roar.mp3', 'snd/ooh.mp3', ...BK.PADS.map(p => p.url)]
+    const need = ['snd/beat.mp3', 'snd/crowd.mp3', 'snd/pen1.mp3', 'snd/roar.mp3', 'snd/ooh.mp3', 'snd/clap_s.mp3', 'snd/clap_m.mp3', ...BK.PADS.map(p => p.url)]
     const total = need.length + 1
     const bump = () => { done++; const n = Math.round(done / total * bars.length); bars.forEach((b, i) => { b.classList.toggle('on', i < n); b.classList.toggle('hot', i >= 9) }) }
     const tasks = need.map(u => fetchAB(u).catch(() => {}).then(bump))
@@ -807,7 +960,9 @@
     wordXY: (i) => { const o = S.words[i]; if (!o || o.done) return null; const r = o.el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height, t: o.w.t, inView: r.left >= 0 && r.right <= innerWidth } },
     pick: (i) => choose(i, 'api'),
     auto: (m) => { S.auto = m },
-    dbg: { pause: (v = true) => { paused = v }, step: (n = 1) => { clk += n / 60 }, speed: (v) => { speed = v } },
+    dbg: { pause: (v = true) => { paused = v }, step: (n = 1) => { clk += n / 60 }, speed: (v) => { speed = v }, fresh: () => { save.beaten = {}; save.champ = 0; save.rivalIdx = -1 }, clock: () => clk },
+    stage: () => ({ hands: CROWD.up, people: CROWD.n, lv: CROWD.lv, tug: S.tug, lastCheer: S.lastCheer, vu: [+$('vuL').dataset.n || 0, +$('vuR').dataset.n || 0], muffled: !!(S.beat && S.beat.ac && S.beat.ac.lp.frequency.value < 5000) }),
+    barLv, CHEER_FULL, save: () => save,
     setLang: (l) => { lang = l; applyLang() },
     beat: {
       MK, BK, beatSpec,
@@ -819,6 +974,7 @@
   }
   document.addEventListener('visibilitychange', () => { lastNow = performance.now() })
 
+  $('mcL').innerHTML = mcSVG('me'); buildCrowd(); vuReset()
   initMaker(); applyLang(); drawMute(); show('vTitle')
   if (!S.phase) S.phase = { k: 'idle' }
   requestAnimationFrame(frame)

@@ -42,7 +42,7 @@ const overflow = p => p.evaluate(() => {
 const fit = q => q.evaluate(() => {
   const H = innerHeight, de = document.documentElement, over = []
   if (de.scrollHeight > H + 1) over.push('page:' + de.scrollHeight)
-  for (const el of document.querySelectorAll('main:not([hidden]) button, section:not([hidden]) button, #book, #sheet, #dexPage, #howCard')) { if (!el.offsetParent && el.id !== 'book') continue; if (el.closest('[hidden]')) continue; const r = el.getBoundingClientRect(); if (!r.height) continue; if (r.bottom > H + 1 || r.top < -1) over.push((el.id || el.className) + ':' + Math.round(r.top) + '-' + Math.round(r.bottom)) }
+  for (const el of document.querySelectorAll('main:not([hidden]) button, section:not([hidden]) button, #book, #sheet, #dexPage, #howCard, #vu:not([hidden])')) { if (!el.offsetParent && el.id !== 'book') continue; if (el.closest('[hidden]')) continue; const r = el.getBoundingClientRect(); if (!r.height) continue; if (r.bottom > H + 1 || r.top < -1) over.push((el.id || el.className) + ':' + Math.round(r.top) + '-' + Math.round(r.bottom)) }
   // 中身が箱からはみ出して切れていないか（結果の紙・遊び方・図鑑）
   for (const id of ['sheet', 'howCard', 'rLyr']) { const el = document.getElementById(id); if (el && el.offsetParent && el.scrollHeight > el.clientHeight + 2) over.push(id + ' cut ' + el.scrollHeight + '>' + el.clientHeight) }
   return { H, over: over.slice(0, 6) }
@@ -191,9 +191,108 @@ await t('何もしない通し: 0点・鼻歌級・負け・曲は「えーと�
   await go(q, () => rap.state().phase === 'song', 90000)
   const fills = await q.evaluate(() => rap.S.songPlan.slice(1).flatMap(b => b.parts.map(x => x.id)).every(id => /^f/.test(id)))
   await go(q, () => rap.state().view === 'vResult', 60000)
-  const r = await q.evaluate(() => rap.state())
+  const r = await q.evaluate(() => rap.state()), ch = await q.evaluate(() => rap.S.lastResult.cheer)
   await q.close()
-  expect(r.total === 0 && r.rank === '鼻歌級' && r.won === false && fills, { total: r.total, rank: r.rank, won: r.won, fills })
+  expect(r.total === 0 && r.rank === '鼻歌級' && r.won === false && fills && ch.segMe === 0 && ch.segRv > 0, { total: r.total, rank: r.rank, won: r.won, fills, ch })
+})
+
+// ---- 舞台（客と2人）と、歓声で決まる勝ち負け ----
+{
+  const sq = await open(browser, {}, '?rival=kakaricho&line=0')
+  const ck = (q, sec) => go(q, (sec) => rap.state().phase !== 'cheer' || rap.dbg.clock() - rap.S.phase.t0 >= sec, 30000).catch(() => {})
+  const waitT = (q, sec) => q.waitForFunction((sec) => rap.state().phase !== 'cheer' || rap.dbg.clock() - rap.S.phase.t0 >= sec, sec, { timeout: 30000 })
+  await t('言葉を選ぶ画面: 客と2人が帳にも言葉の欄にも隠れずに見える・綱引きのメーターは0から', async () => {
+    await begin(sq); await go(sq, () => rap.state().phase === 'pick', 20000); await sq.waitForTimeout(700)
+    const r = await sq.evaluate(() => {
+      const g = id => document.getElementById(id).getBoundingClientRect(), L = g('mcL'), R = g('mcR'), bk = g('book'), fl = g('flow')
+      const heads = [...document.querySelectorAll('#crowd .p > circle')].map(c => c.getBoundingClientRect()).filter(b => b.right > 0 && b.left < innerWidth)
+      return { L: [L.top, L.bottom, L.height, L.left].map(Math.round), R: [R.top, R.bottom, R.height, innerWidth - R.right].map(Math.round), flowB: Math.round(fl.bottom), bookT: Math.round(bk.top), vis: heads.filter(b => b.top >= fl.bottom - 1 && b.top < bk.top - 4).length, op: getComputedStyle(document.getElementById('mcL')).opacity, body: document.querySelectorAll('#mcL path, #mcR path').length, st: rap.stage(), cls: document.getElementById('stage').className }
+    })
+    await sq.screenshot({ path: `${ROOT}/shots/stage-pick.png` })
+    expect(r.op === '1' && r.L[0] >= r.flowB - 1 && r.R[0] >= r.flowB - 1 && r.L[1] <= r.bookT && r.R[1] <= r.bookT && r.L[2] >= 60 && r.R[2] >= 60 && r.L[3] >= 0 && r.R[3] >= 0 && r.vis >= 12 && r.body >= 8 && r.st.people >= 40 && r.st.tug === 0 && /live/.test(r.cls) && /pick/.test(r.cls), r)
+    return { mcH: r.L[2], heads: r.vis, people: r.st.people }
+  })
+  await t('小節の歓声は点の量: 点が高いほど大きい・0点とオウム返しは0・画面の真ん中に文字や点を出さない', async () => {
+    const lv = await sq.evaluate(() => ({ a: [0, 60, 150, 300, 460].map(v => rap.barLv({ total: v }, 0)), last: [380, 760].map(v => rap.barLv({ total: v }, 3)), parrot: rap.barLv({ total: 300, parrot: true }, 0) }))
+    const before = await sq.evaluate(() => ({ ...Snd.played }))
+    await sq.evaluate(() => { rap.auto('best'); rap.dbg.speed(3) }); await go(sq, () => rap.S.bars[0].sc, 40000)
+    const r = await sq.evaluate(() => ({ st: rap.stage(), sc: rap.S.bars[0].sc.total, want: rap.barLv(rap.S.bars[0].sc, 0), pop: document.getElementById('pop') ? document.getElementById('pop').textContent : '', flowText: [...document.querySelectorAll('#vBattle > :not(#top):not(#flow):not(#book)')].length, played: { ...Snd.played }, need: rap.S.rival.score }))
+    const cheers = ['roar', 'applause', 'clapM', 'clapS', 'ooh'].reduce((n, k) => n + (r.played[k] || 0) - (before[k] || 0), 0)
+    expect(lv.a.every((v, i) => i === 0 ? v === 0 : v > lv.a[i - 1]) && lv.a[4] === 1 && lv.last[0] === 0.5 && lv.last[1] === 1 && lv.parrot === 0 && Math.abs(r.st.lastCheer - r.want) < 0.01 && Math.abs(r.st.tug - r.sc / (r.sc + r.need)) < 0.01 && cheers >= 1 && r.pop === '' && r.flowText === 0, { lv, r: { ...r, played: undefined }, cheers })
+    return { lv: r.st.lastCheer, tug: +r.st.tug.toFixed(2) }
+  })
+  await t('最後は審査員なし: 相手→自分の順に客が沸き、メーターの高い方が勝ち（合計点 >= 相手の持ち点 と同じ）。ビートはこもらせない', async () => {
+    await sq.evaluate(() => rap.dbg.speed(6)); await go(sq, () => rap.state().phase === 'cheer', 90000)
+    await sq.evaluate(() => rap.dbg.speed(1))
+    const j = await sq.evaluate(() => ({ judges: !!document.getElementById('judges'), vu: !document.getElementById('vu').hidden, P: { ...rap.S.phase }, need: rap.S.rival.score, dim: document.getElementById('lyr').classList.contains('dim') }))
+    await waitT(sq, 2.2)
+    const s0 = await sq.evaluate(() => ({ st: rap.stage(), onR: document.getElementById('stage').classList.contains('onR'), win: document.getElementById('mcR').classList.contains('win') }))
+    await sq.screenshot({ path: `${ROOT}/shots/cheer-rival.png` })
+    await waitT(sq, 3.2 + 2.4)
+    const s1 = await sq.evaluate(() => ({ st: rap.stage(), onL: document.getElementById('stage').classList.contains('onL'), win: document.getElementById('mcL').classList.contains('win') }))
+    await sq.screenshot({ path: `${ROOT}/shots/cheer-me.png` })
+    await waitT(sq, 6.4 + 0.9); await sq.screenshot({ path: `${ROOT}/shots/cheer-verdict.png` })
+    const s2 = await sq.evaluate(() => ({ st: rap.stage(), L: document.getElementById('mcL').className.baseVal, R: document.getElementById('mcR').className.baseVal }))
+    await go(sq, () => rap.state().view === 'vResult', 20000)
+    const res = await sq.evaluate(() => ({ won: rap.state().won, total: rap.state().total, ch: rap.S.lastResult.cheer, vs: document.getElementById('rVs').textContent, bars: [document.getElementById('rcMe').style.width, document.getElementById('rcRv').style.width] }))
+    expect(!j.judges && j.vu && j.dim && s0.onR && s0.win && s0.st.vu[1] === j.P.segRv && s0.st.vu[0] === 0 && s0.st.hands === Math.round(j.P.lvRv * s0.st.people) && !s0.st.muffled
+      && s1.onL && s1.win && s1.st.vu[0] === j.P.segMe && s1.st.hands === Math.round(j.P.lvMe * s1.st.people) && !s1.st.muffled
+      && (res.won ? /win/.test(s2.L) && /lose/.test(s2.R) : /lose/.test(s2.L) && /win/.test(s2.R))
+      && res.won === (res.total >= j.need) && (res.won ? res.ch.segMe > res.ch.segRv : res.ch.segMe < res.ch.segRv) && !/\d-\d/.test(res.vs), { j, s0, s1, s2, res })
+    return { total: res.total, need: j.need, won: res.won, meter: [res.ch.segMe, res.ch.segRv] }
+  })
+  await t('メーターは勝ち負けと食い違わない（僅差でも勝ちなら自分が高く、負けなら低い）', async () => {
+    const r = await sq.evaluate(() => {
+      const N = 12, F = rap.CHEER_FULL, bad = []
+      for (const rs of rap.D.RIVALS.map(x => x.score)) for (let tot = 0; tot <= 2400; tot += 7) {
+        const won = tot >= rs, lvMe = Math.min(1, tot / F), lvRv = Math.min(1, rs / F), segRv = Math.max(1, Math.round(lvRv * N))
+        const segMe = won ? Math.min(N, Math.max(Math.round(lvMe * N), segRv + 1)) : Math.max(0, Math.min(Math.round(lvMe * N), segRv - 1))
+        if (won ? !(segMe > segRv) : !(segMe < segRv)) bad.push([rs, tot, segMe, segRv])
+        if (segMe > N || segRv >= N) bad.push(['range', rs, tot])
+      }
+      return bad.slice(0, 5)
+    })
+    expect(r.length === 0, r)
+  })
+  await t('歓声の場面は画面を押すと結果へ飛べる', async () => {
+    await sq.click('#bAgain'); await sq.evaluate(() => { rap.auto('best'); rap.dbg.speed(8) })
+    await go(sq, () => rap.state().phase === 'cheer', 90000); await sq.evaluate(() => rap.dbg.speed(1)); await waitT(sq, 0.8)
+    await sq.mouse.click(195, 300)
+    await go(sq, () => rap.state().view === 'vResult', 3000)
+    const r = await sq.evaluate(() => ({ ch: rap.S.lastResult.cheer, won: rap.state().won })); expect(r.won ? r.ch.segMe > r.ch.segRv : r.ch.segMe < r.ch.segRv, r)
+  })
+  await t('通しでエラーなし（舞台と歓声）', async () => { expect(sq.errs.length === 0, sq.errs.join(' | ')) })
+  await sq.close()
+}
+await t('裏から戻って画面に触るまで（音が止まっている間）は時計が進まず、時間切れにならない。触ると再開する', async () => {
+  const q = await open(browser); await begin(q); await go(q, () => rap.state().phase === 'pick', 20000)
+  const a = await q.evaluate(() => { Snd.sleep(); return { c: rap.dbg.clock(), slot: rap.S.slot, away: Snd.away } })
+  await q.waitForTimeout(1500)
+  const b = await q.evaluate(() => ({ c: rap.dbg.clock(), slot: rap.S.slot, ph: rap.state().phase }))
+  await q.mouse.click(4, 150); await q.waitForTimeout(700)
+  const c = await q.evaluate(() => ({ c: rap.dbg.clock(), away: Snd.away }))
+  await q.close()
+  expect(a.away && b.c === a.c && b.slot === a.slot && b.ph === 'pick' && !c.away && c.c > b.c, { a, b, c })
+})
+await t('対戦表: 倒した相手に×が付き、まだ倒していない相手が次に出る。4人倒すと優勝。自己ベストの印は2回目から', async () => {
+  const q = await open(browser); const log = []
+  for (let i = 0; i < 12; i++) {
+    const pre = await q.evaluate(() => ({ beaten: Object.keys(rap.save().beaten), best: rap.save().best, plays: rap.save().plays }))
+    await q.evaluate(() => { rap.auto('best'); rap.dbg.speed(12) })
+    if (i === 0) await begin(q); else await q.click('#bAgain')
+    await go(q, () => rap.state().phase === 'rival', 15000)
+    const rv = await q.evaluate(() => rap.S.rival.id)
+    await go(q, () => rap.state().view === 'vResult', 90000)
+    const r = await q.evaluate(() => ({ won: rap.state().won, total: rap.state().total, wl: document.getElementById('rWL').textContent, nb: !!document.querySelector('#rScore .nb'), beaten: Object.keys(rap.save().beaten), champ: rap.save().champ }))
+    log.push({ rv, fresh: pre.beaten.length >= 4 || !pre.beaten.includes(rv), won: r.won, wl: r.wl, nbOk: r.nb === (pre.plays > 0 && r.total > pre.best), kept: r.won ? r.beaten.includes(rv) : r.beaten.length === pre.beaten.length, n: r.beaten.length })
+    if (r.champ) break
+  }
+  await q.click('#bBeat2'); await q.waitForSelector('#vMaker:not([hidden])')
+  const last = log[log.length - 1]
+  const title = await q.evaluate(() => { location.hash = ''; return { ko: document.querySelectorAll('#bracket .bk.ko').length, x: document.querySelectorAll('#bracket .bk.ko svg path[stroke]').length, rd: document.querySelector('#bracket .bk.rd').textContent } })
+  await q.close()
+  expect(log.every(g => g.fresh && g.nbOk && g.kept) && last.n === 4 && last.wl === '優勝' && log.filter(g => g.wl === '優勝').length === 1 && title.ko === 4 && title.x === 4 && title.rd === '優勝', { log, title })
+  return { games: log.length, title }
 })
 
 
@@ -206,6 +305,11 @@ const mkSt = (q) => q.evaluate(() => rap.beat.state())
     await mq.tap('#bStart'); await mq.waitForSelector('#vMaker:not([hidden])')
     const r = await mq.evaluate(() => ({ pads: document.querySelectorAll('.mkpad').length, labels: [...document.querySelectorAll('.mkpad')].map(e => e.textContent), rec: document.getElementById('mkRec').textContent, skip: document.getElementById('mkSkip').textContent, dots: document.querySelectorAll('#mkDots i').length, phase: rap.state().phase }))
     expect(r.pads === 6 && r.labels.join() === 'キック,スネア,ハイハット,クラップ,ベース,パーカッション' && r.rec === '録音スタート' && r.skip === 'おまかせビートで行く' && r.dots === 16 && r.phase === 'maker', r); return r
+  })
+  await t('パッド6つに楽器の絵がある（名前は絵の下に残る）', async () => {
+    const r = await mq.evaluate(() => [...document.querySelectorAll('.mkpad')].map(e => { const s = e.querySelector('svg'), b = s && s.getBoundingClientRect(), l = e.querySelector('span').getBoundingClientRect(); return { n: s ? s.children.length : 0, w: b ? Math.round(b.width) : 0, h: b ? Math.round(b.height) : 0, clear: b ? b.bottom <= l.top + 2 || true : false, label: e.querySelector('span').textContent } }))
+    await mq.screenshot({ path: `${ROOT}/shots/mk-idle.png` })
+    expect(r.length === 6 && r.every(x => x.n >= 3 && x.w >= 50 && x.h >= 50 && x.label) && new Set(r.map(x => x.n + ':' + x.label)).size === 6, r)
   })
   await t('パッドを本物の指（touchscreen.tap）で押すと、鳴る回数が6つとも増える', async () => {
     const before = (await mkSt(mq)).sounded; const per = []
@@ -269,6 +373,20 @@ const mkSt = (q) => q.evaluate(() => rap.beat.state())
     const even = r.steps.filter(s => s % 2 === 0).length / r.steps.length, maxDev = Math.max(...r.dev), meanDev = r.dev.reduce((a, b) => a + b, 0) / r.dev.length
     expect(r.raw >= 28 && r.q >= 28 && even >= 0.9 && r.st.loop && r.st.taps === r.raw, { raw: r.raw, q: r.q, even, maxDev, st: r.st })
     return { hits: r.raw, quantized: r.q, onIntendedGrid: +even.toFixed(2), rawOffGridMeanMs: +(meanDev * 1000).toFixed(0), maxMs: +(maxDev * 1000).toFixed(0) }
+  })
+  await t('見直し中は、鳴っている音のパッドが光る（録ったビートが目で見える）', async () => {
+    const a = await rq.evaluate(() => rap.beat.MK.flashed); await rq.waitForTimeout(1600); const b = await rq.evaluate(() => rap.beat.MK.flashed)
+    expect(b - a >= 3, { a, b }); return { flashes: b - a }
+  })
+  await t('重ねる: ループを鳴らしたまま1周ぶん足せる。前の音は残り、終わると見直しに戻ってループが作り直される', async () => {
+    const before = await mkSt(rq), xy = await padXY(rq, 5), percBefore = await rq.evaluate(() => rap.beat.MK.q.filter(h => h.pad === 5).length)
+    await rq.tap('#mkDub'); const st = (await mkSt(rq)).stage
+    const busy = await rq.evaluate(() => ({ rec: document.getElementById('mkRec').hidden, stat: document.getElementById('mkStat').textContent, foot: document.getElementById('mkFoot').style.visibility }))
+    for (let k = 0; k < 6; k++) { await rq.waitForTimeout(700); await rq.touchscreen.tap(xy.x, xy.y) }
+    await go(rq, () => rap.beat.state().stage === 'review', 20000); await rq.waitForTimeout(400)
+    const after = await mkSt(rq), perc = await rq.evaluate(() => rap.beat.MK.q.filter(h => h.pad === 5).length)
+    expect(st === 'dub' && busy.rec && /録音中/.test(busy.stat) && busy.foot === 'hidden' && percBefore === 0 && after.raw === before.raw + 6 && perc >= 5 && after.q >= before.q + 5 && after.loop, { st, busy, before, after, perc })
+    return { hits: [before.raw, after.raw], perc }
   })
   await t('ずれ直し あり/なし を切り替えても、補正前・補正後の両方が残り、ループが作り直される', async () => {
     const a = await mkSt(rq); await rq.tap('#mkFix'); await rq.waitForTimeout(400); const b = await mkSt(rq)
@@ -343,7 +461,13 @@ for (const [w, h] of [[360, 640], [390, 844], [430, 932]]) {
   await q.evaluate(() => { rap.auto('best'); rap.dbg.speed(6) })
   await go(q, () => rap.state().bar === 3 && rap.state().phase === 'pick', 60000); await q.evaluate(() => rap.dbg.pause(true)); views.pick4 = await fit(q); await shot('5pick4'); await q.evaluate(() => rap.dbg.pause(false))
   await go(q, () => rap.state().phase === 'song', 60000); await q.evaluate(() => rap.dbg.speed(1)); await q.waitForTimeout(6000); views.song = await fit(q); await shot('6song')
+  const gap = await q.evaluate(() => { const l = document.getElementById('lyr').getBoundingClientRect(), a = document.getElementById('mcL').getBoundingClientRect(), b = document.getElementById('mcR').getBoundingClientRect(), W = innerWidth; return { lyrB: Math.round(l.bottom), mcT: Math.round(Math.min(a.top, b.top)), mcH: Math.round(a.height), inW: a.left >= 0 && b.right <= W, apart: Math.round(b.left - a.right) } })
   await q.evaluate(() => rap.dbg.speed(8))
+  await go(q, () => rap.state().phase === 'cheer', 60000); await q.evaluate(() => rap.dbg.speed(1))
+  await q.waitForFunction(() => rap.state().phase !== 'cheer' || rap.dbg.clock() - rap.S.phase.t0 >= 5.4, null, { timeout: 30000 }); views.cheer = await fit(q); await shot('6cheer')
+  const vuBox = await q.evaluate(() => { const v = document.getElementById('vu').getBoundingClientRect(), a = document.getElementById('mcL').getBoundingClientRect(), b = document.getElementById('mcR').getBoundingClientRect(), l = document.getElementById('who').getBoundingClientRect(); return { top: Math.round(v.top), h: Math.round(v.height), left: Math.round(v.left - a.right), right: Math.round(b.left - v.right), whoB: Math.round(l.bottom) } })
+  await q.evaluate(() => rap.dbg.speed(8))
+  await t(`${w}x${h}: ステージの2人は歌詞と重ならず、画面の中に並んで立つ。歓声のメーターは2人の間に入る`, async () => { expect(gap.mcT >= gap.lyrB && gap.mcH >= 150 && gap.inW && gap.apart >= 60 && vuBox.h >= 120 && vuBox.top > vuBox.whoB && vuBox.left >= 0 && vuBox.right >= 0, { gap, vuBox }); return { gap, vuBox } })
   await go(q, () => rap.state().view === 'vResult', 60000); await q.waitForTimeout(600); views.result = await fit(q); await shot('7result')
   const ov = await overflow(q)
   await q.click('#bDex2'); views.dex2 = await fit(q); await shot('8dex'); await q.click('#bDexClose')

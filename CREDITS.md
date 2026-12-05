@@ -21,6 +21,7 @@
 - snd/roar.mp3: File:WWS FootballAustriavs.Sweden.ogg（切り出し） / Work With Sounds / Torsten Nilsson / CC BY 4.0
 - snd/ooh.mp3: File:WWS FootballAustriavs.Sweden.ogg（切り出し） / Work With Sounds / Torsten Nilsson / CC BY 4.0
 - snd/applause.mp3: Applause in a large hall or church / eXpl0it3r / CC0（7秒に切り出し）
+- snd/clap_s.mp3（まばらな拍手）・snd/clap_m.mp3（中くらいの拍手）: File:Slow starting applause.ogg / Wikimedia Commons / Public domain（2.2〜6.5秒と8〜13秒を切り出し・音量をそろえた） https://commons.wikimedia.org/wiki/File:Slow_starting_applause.ogg
 - snd/win.mp3: 85 Short music jingles / Kenney / CC0
 - snd/lose.mp3: 85 Short music jingles / Kenney / CC0
 - snd/pen1.mp3: Interface Sounds / Kenney / CC0
