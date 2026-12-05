@@ -258,6 +258,9 @@ button{font-family:inherit;color:inherit;font-size:inherit;border:0;background:n
 #bPost{width:56px;height:56px;background:#000;border:1.5px solid #555;border-radius:6px;display:flex;align-items:center;justify-content:center}
 #bPost svg{width:22px;height:22px;fill:#fff}
 #rLinks{display:flex;gap:18px;margin-top:10px;flex:none;align-items:center}
+/* 背の低い画面では結果の紙を詰めて、広告（320x100）の場所を残す（2026-12-05 本人「結果に広告出してや」。360x640 で歌詞が押されて広告が出なかった） */
+@media (max-height:720px){#vResult{padding-top:max(40px,calc(env(safe-area-inset-top) + 36px))}#rRank{font-size:28px;margin-top:2px}#rScore{margin-top:0}#rLyr{font-size:13px;line-height:1.35;margin-top:5px;padding-top:4px}#rCheer{margin-top:4px}#rNew,#rBeat{margin-top:4px;padding-top:4px}.rBtns{margin-top:10px}.rBtns button{height:48px}#rLinks{margin-top:6px}}
+@media (max-height:660px){#rLyr div:nth-child(n+3){display:none}#rBeat{display:none}}
 #rLinks button{margin-top:0}
 #bBeat2,#bDex2{margin-top:10px;font-weight:700;font-size:14px;color:var(--paper);border-bottom:1px dashed rgba(243,239,228,.5);padding:4px 2px;flex:none}
 #bDex2 b{color:var(--amber);font-family:var(--hand);font-weight:400;margin-left:4px}
@@ -401,10 +404,10 @@ button{font-family:inherit;color:inherit;font-size:inherit;border:0;background:n
 </script>
 <script src="sfx.js?v=5"></script>
 <script src="rhyme.js?v=5"></script>
-<script src="data.js?v=5"></script>
+<script src="data.js?v=6"></script>
 <script src="beat.js?v=5"></script>
 <script src="voice/v.js?v=5"></script>
-<script src="game.js?v=5"></script>
+<script src="game.js?v=6"></script>
 <script src="support.js?v=5" data-ja="マイクのスポンジ" data-en="a mic windscreen"></script>
 </body>
 </html>
